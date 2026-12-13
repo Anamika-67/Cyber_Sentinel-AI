@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CyberSentinel AI — Security Operations Console</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand" style="padding:0.4rem 0.5rem;">CyberSentinel <span>AI</span></div>
+
+      <div class="nav-section">OVERVIEW</div>
+      <button class="nav-btn active" data-view="view-dashboard">Dashboard</button>
+
+      <div class="nav-section">AI DETECTION (ACTIVE)</div>
+      <button class="nav-btn" data-view="view-phishing">Phishing Detection</button>
+      <button class="nav-btn" data-view="view-deepfake">Deepfake Detection</button>
+      <button class="nav-btn" data-view="view-url">URL Scanner</button>
+      <button class="nav-btn" data-view="view-email">Email Analyzer</button>
+
+      <div class="nav-section">AI DETECTION (FUTURE SCOPE)</div>
+      <button class="nav-btn locked" data-future="Fraud Detection">Fraud Detection <span class="badge-soon">Soon</span></button>
+      <button class="nav-btn locked" data-future="Malware Scanner">Malware Scanner <span class="badge-soon">Soon</span></button>
+      <button class="nav-btn locked" data-future="QR Code Scanner">QR Code Scanner <span class="badge-soon">Soon</span></button>
+      <button class="nav-btn locked" data-future="APK Analyzer">APK Analyzer <span class="badge-soon">Soon</span></button>
+      <button class="nav-btn locked" data-future="Document Scanner">Document Scanner <span class="badge-soon">Soon</span></button>
+
+      <div class="nav-section">DIGITAL FORENSICS</div>
+      <button class="nav-btn" data-view="view-forensics">Forensics Workspace</button>
+
+      <div class="nav-section">THREAT INTELLIGENCE</div>
+      <button class="nav-btn" data-view="view-intel">Threat Intel Hub</button>
+      <button class="nav-btn" data-view="view-graph">Knowledge Graph</button>
+      <button class="nav-btn" data-view="view-chat">AI Chat Assistant</button>
+
+      <div class="nav-section">OPERATIONS &amp; ADMIN</div>
+      <button class="nav-btn" data-view="view-reports">Reports</button>
+      <button class="nav-btn" data-view="view-notifications">Notifications <span id="notif-badge" class="badge-soon">2</span></button>
+      <button class="nav-btn" data-view="view-users">User Management</button>
+      <button class="nav-btn" data-view="view-settings">Settings</button>
+      <button class="nav-btn" data-view="view-admin">Admin Panel</button>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <header class="topbar">
+        <h2 id="topbar-title" style="font-size:1.2rem;">Dashboard</h2>
+        <div class="topbar-right">
+          <span id="api-mode-pill" class="status-pill">System Online</span>
+          <span id="user-display" style="font-size:0.88rem; color:var(--muted);">Analyst</span>
+          <button id="logout-btn" class="btn-outline btn-sm">Logout</button>
+        </div>
+      </header>
+
+      <main class="content-area">
+
+        <!-- 1. DASHBOARD -->
+        <section id="view-dashboard" class="view active">
+          <div class="grid-4">
+            <div class="card"><div class="kpi-title">TOTAL SCANS</div><div class="kpi-val" id="kpi-scans">0</div></div>
+            <div class="card"><div class="kpi-title">THREATS DETECTED</div><div class="kpi-val" style="color:var(--danger);" id="kpi-threats">0</div></div>
+            <div class="card"><div class="kpi-title">FORENSIC ARTIFACTS</div><div class="kpi-val" style="color:var(--accent);" id="kpi-forensics">0</div></div>
+            <div class="card"><div class="kpi-title">ACTIVE AI ENGINES</div><div class="kpi-val" style="color:var(--success);">4 / 9</div></div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <h3>Detections by AI Module</h3>
+              <canvas id="chart-modules" height="190"></canvas>
+            </div>
+            <div class="card">
+              <h3>Threat Severity Distribution</h3>
+              <canvas id="chart-severity" height="190"></canvas>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>Recent Security Scans</h3>
+            <table>
+              <thead><tr><th>Module</th><th>Target</th><th>Verdict</th><th>Risk Score</th><th>MITRE</th></tr></thead>
+              <tbody id="recent-scans-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 2. PHISHING DETECTION -->
+        <section id="view-phishing" class="view">
+          <div class="card">
+            <h3>AI Phishing &amp; Social Engineering Detector</h3>
+            <form id="form-phishing">
+              <label>Sender Email (Optional)</label>
+              <input type="text" id="phish-sender" placeholder="security-alert@paypa1-support.xyz" />
+              <label>Message / Email / SMS Content</label>
+              <textarea id="phish-text" rows="5" placeholder="URGENT: Your account has been suspended. Verify your OTP and password immediately at http://verify-login.xyz" required></textarea>
+              <button type="submit" class="btn">Analyze Phishing Risk</button>
+            </form>
+            <div id="res-phishing" class="scan-result"></div>
+          </div>
+        </section>
+
+        <!-- 3. DEEPFAKE DETECTION -->
+        <section id="view-deepfake" class="view">
+          <div class="card">
+            <h3>AI Deepfake Media Detector (Image / Video)</h3>
+            <form id="form-deepfake">
+              <label>Upload Image (.jpg, .png) or Video (.mp4)</label>
+              <input type="file" id="deepfake-file" accept="image/*,video/*" required />
+              <button type="submit" class="btn">Run Authenticity &amp; EXIF Forensics</button>
+            </form>
+            <div id="res-deepfake" class="scan-result"></div>
+          </div>
+        </section>
+
+        <!-- 4. URL SCANNER -->
+        <section id="view-url" class="view">
+          <div class="card">
+            <h3>Malicious URL &amp; Domain Reputation Scanner</h3>
+            <form id="form-url">
+              <label>Target URL</label>
+              <input type="text" id="url-target" placeholder="http://192.168.1.44/secure-banking-login.xyz" required />
+              <button type="submit" class="btn">Scan URL</button>
+            </form>
+            <div id="res-url" class="scan-result"></div>
+          </div>
+        </section>
+
+        <!-- 5. EMAIL ANALYZER -->
+        <section id="view-email" class="view">
+          <div class="card">
+            <h3>Email Header (SPF / DKIM / DMARC) &amp; Payload Analyzer</h3>
+            <form id="form-email">
+              <label>Paste Raw Email Source (.eml headers + body)</label>
+              <textarea id="email-raw" rows="7" required>From: PayPal Security &lt;alert@paypal.com&gt;
+Reply-To: hacker@mail-verify.xyz
+Subject: Action Required: Account Limited
+Authentication-Results: mx.google.com; spf=fail; dkim=fail; dmarc=fail
+
+Please confirm your credentials at http://paypal-verify-account.top</textarea>
+              <button type="submit" class="btn">Inspect Email Headers</button>
+            </form>
+            <div id="res-email" class="scan-result"></div>
+          </div>
+        </section>
+
+        <!-- 6. DIGITAL FORENSICS -->
+        <section id="view-forensics" class="view">
+          <div class="sub-tabs">
+            <button class="sub-tab active" data-sub="for-upload">Evidence Upload</button>
+            <button class="sub-tab" data-sub="for-meta">Metadata Analysis</button>
+            <button class="sub-tab" data-sub="for-ocr">OCR &amp; Strings</button>
+            <button class="sub-tab" data-sub="for-timeline">Case Timeline</button>
+            <button class="sub-tab" data-sub="for-report">Report Generator</button>
+          </div>
+
+          <div id="for-upload" class="sub-panel active card">
+            <h3>Acquire Digital Evidence (Chain-of-Custody Hashing)</h3>
+            <form id="form-forensics">
+              <label>Case Identifier</label>
+              <input type="text" id="for-case-id" value="CASE-2026-042" required />
+              <label>Evidence Artifact (Screenshot, Log, Document, Disk Image)</label>
+              <input type="file" id="for-file" required />
+              <button type="submit" class="btn">Hash &amp; Ingest Evidence</button>
+            </form>
+          </div>
+
+          <div id="for-meta" class="sub-panel card">
+            <h3>Extracted File &amp; EXIF Metadata</h3>
+            <div id="forensics-meta-list"></div>
+          </div>
+
+          <div id="for-ocr" class="sub-panel card">
+            <h3>OCR &amp; Extracted Printable Strings</h3>
+            <div id="forensics-ocr-list"></div>
+          </div>
+
+          <div id="for-timeline" class="sub-panel card">
+            <h3>Chronological Investigation Timeline</h3>
+            <div id="forensics-timeline-list"></div>
+          </div>
+
+          <div id="for-report" class="sub-panel card">
+            <h3>Forensic Case Report Generator</h3>
+            <p style="color:var(--muted); margin-bottom:1rem;">Compile all acquired SHA-256 hashes, metadata, and scan findings into a printable court-ready report.</p>
+            <button class="btn" onclick="window.print()">Export / Print Forensic Report (PDF)</button>
+          </div>
+        </section>
+
+        <!-- 7. THREAT INTELLIGENCE -->
+        <section id="view-intel" class="view">
+          <div class="sub-tabs">
+            <button class="sub-tab active" data-sub="intel-feed">Live Threat Feed</button>
+            <button class="sub-tab" data-sub="intel-cve">CVE Database</button>
+            <button class="sub-tab" data-sub="intel-ioc">IOC &amp; VirusTotal Search</button>
+            <button class="sub-tab" data-sub="intel-mitre">MITRE ATT&amp;CK</button>
+          </div>
+
+          <div id="intel-feed" class="sub-panel active card">
+            <h3>Live Global IOC Threat Feed</h3>
+            <table>
+              <thead><tr><th>Time</th><th>Indicator</th><th>Type</th><th>Classification</th><th>Confidence</th></tr></thead>
+              <tbody id="intel-feed-tbody"></tbody>
+            </table>
+          </div>
+
+          <div id="intel-cve" class="sub-panel card">
+            <h3>CVE Vulnerability Database</h3>
+            <input type="text" id="cve-search-input" placeholder="Filter by CVE ID, product, or keyword..." />
+            <table>
+              <thead><tr><th>CVE ID</th><th>Severity</th><th>CVSS</th><th>Affected Product</th><th>Summary</th></tr></thead>
+              <tbody id="intel-cve-tbody"></tbody>
+            </table>
+          </div>
+
+          <div id="intel-ioc" class="sub-panel card">
+            <h3>IOC &amp; VirusTotal Reputation Lookup</h3>
+            <form id="form-ioc" style="display:flex; gap:0.6rem;">
+              <input type="text" id="ioc-query" placeholder="Enter IP, domain, or SHA-256 hash (e.g., 185.220.101.44)" style="margin-bottom:0;" required />
+              <button type="submit" class="btn">Lookup</button>
+            </form>
+            <div id="res-ioc" class="scan-result"></div>
+          </div>
+
+          <div id="intel-mitre" class="sub-panel card">
+            <h3>MITRE ATT&amp;CK Enterprise Matrix Mapping</h3>
+            <table>
+              <thead><tr><th>Technique ID</th><th>Name</th><th>Tactic</th><th>Description</th></tr></thead>
+              <tbody id="intel-mitre-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 8. KNOWLEDGE GRAPH -->
+        <section id="view-graph" class="view">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.8rem;">
+              <h3 style="margin:0;">Threat &amp; IOC Knowledge Graph</h3>
+              <button id="refresh-graph-btn" class="btn-outline btn-sm">Refresh Graph</button>
+            </div>
+            <p style="color:var(--muted); font-size:0.85rem; margin-bottom:0.8rem;">Interactive relationship map linking scanned targets, verdicts, CVEs, and MITRE ATT&amp;CK techniques. Drag nodes to inspect.</p>
+            <div id="cy-container"></div>
+          </div>
+        </section>
+
+        <!-- 9. AI CHAT ASSISTANT -->
+        <section id="view-chat" class="view">
+          <div class="card">
+            <h3>CyberSentinel AI Investigation Assistant</h3>
+            <div id="chat-messages" class="chat-box">
+              <div class="chat-msg bot">Hello! I am CyberSentinel AI. Ask me to summarize your recent scans, explain MITRE ATT&amp;CK tactics, or help triage a phishing/deepfake alert.</div>
+            </div>
+            <form id="form-chat" style="display:flex; gap:0.6rem;">
+              <input type="text" id="chat-input" placeholder="Ask: Summarize recent high-risk threats..." style="margin-bottom:0;" required />
+              <button type="submit" class="btn">Send</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- 10. REPORTS -->
+        <section id="view-reports" class="view">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+              <h3 style="margin:0;">Executive Threat &amp; Scan Reports</h3>
+              <button id="export-csv-btn" class="btn btn-sm">Download CSV Report</button>
+            </div>
+            <table>
+              <thead><tr><th>Timestamp</th><th>Module</th><th>Target</th><th>Verdict</th><th>Score</th></tr></thead>
+              <tbody id="reports-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 11. NOTIFICATIONS -->
+        <section id="view-notifications" class="view">
+          <div class="card">
+            <h3>Real-Time Security Alerts &amp; Notifications</h3>
+            <div id="notifications-list"></div>
+          </div>
+        </section>
+
+        <!-- 12. USER MANAGEMENT -->
+        <section id="view-users" class="view">
+          <div class="card">
+            <h3>Team &amp; Analyst Directory</h3>
+            <table>
+              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
+              <tbody id="users-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 13. SETTINGS -->
+        <section id="view-settings" class="view">
+          <div class="card" style="max-width:540px;">
+            <h3>Account &amp; API Integration Settings</h3>
+            <form id="form-settings">
+              <label>Display Name</label>
+              <input type="text" id="set-name" value="Security Analyst" />
+              <label>VirusTotal v3 API Key (Optional)</label>
+              <input type="password" id="set-vt-key" placeholder="Enter your VirusTotal API key" />
+              <button type="submit" class="btn">Save Configuration</button>
+            </form>
+          </div>
+        </section>
+
+        <!-- 14. ADMIN PANEL -->
+        <section id="view-admin" class="view">
+          <div class="grid-4">
+            <div class="card"><div class="kpi-title">API GATEWAY</div><div class="kpi-val" style="color:var(--success); font-size:1.3rem;">HEALTHY</div></div>
+            <div class="card"><div class="kpi-title">AI WORKERS</div><div class="kpi-val" style="color:var(--accent); font-size:1.3rem;">4 ACTIVE</div></div>
+            <div class="card"><div class="kpi-title">STORAGE</div><div class="kpi-val" style="font-size:1.3rem;">SQLite / Local</div></div>
+            <div class="card"><div class="kpi-title">RBAC POLICY</div><div class="kpi-val" style="font-size:1.3rem;">ENFORCED</div></div>
+          </div>
+          <div class="card">
+            <h3>Role-Based Access Control (RBAC)</h3>
+            <table>
+              <thead><tr><th>Analyst</th><th>Email</th><th>Current Role</th><th>Change Role</th></tr></thead>
+              <tbody id="admin-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Coming Soon Modal -->
+  <div id="soon-modal" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="soon-title" style="color:var(--accent); margin-bottom:0.6rem;">Module Coming Soon</h3>
+      <p style="color:var(--muted); font-size:0.92rem; margin-bottom:1.2rem;">This AI detection engine is part of CyberSentinel AI's Phase 2 Future Scope and is scheduled for upcoming deployment.</p>
+      <button id="close-soon-modal" class="btn">Understood</button>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/dashboard.js"></script>
+  <script src="js/scanners.js"></script>
+  <script src="js/forensics.js"></script>
+  <script src="js/intel.js"></script>
+  <script src="js/chat-admin.js"></script>
+  <script src="js/router.js"></script>
+</body>
+</html>

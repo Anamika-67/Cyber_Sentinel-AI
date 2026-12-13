@@ -1,0 +1,68 @@
+/* Landing page and authentication components */
+/* Landing Page */
+.landing-nav {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 1.1rem 6%; border-bottom: 1px solid var(--border); background: var(--bg-sidebar);
+}
+.brand { font-size: 1.35rem; font-weight: 700; letter-spacing: 0.5px; }
+.brand span { color: var(--accent); }
+.hero { text-align: center; padding: 5rem 8% 3rem; max-width: 920px; margin: 0 auto; }
+.hero-tag {
+  display: inline-block; background: var(--accent-dim); color: var(--accent);
+  padding: 0.3rem 0.85rem; border-radius: 20px; font-size: 0.82rem; margin-bottom: 1rem; border: 1px solid rgba(0,229,255,0.3);
+}
+.hero h1 { font-size: 2.8rem; margin-bottom: 1rem; line-height: 1.2; }
+.hero p { color: var(--muted); font-size: 1.1rem; margin-bottom: 2rem; }
+.hero-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
+.features-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.25rem; padding: 2rem 6% 4rem; max-width: 1280px; margin: 0 auto;
+}
+
+/* Auth Page */
+.auth-wrapper { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
+.auth-card { width: 100%; max-width: 430px; background: var(--bg-card); border: 1px solid var(--border); padding: 2rem; border-radius: 10px; }
+.auth-tabs { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; }
+.auth-tab { flex: 1; padding: 0.5rem; background: var(--bg-input); border: 1px solid var(--border); color: var(--muted); cursor: pointer; border-radius: 6px; }
+.auth-tab.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+.auth-form { display: none; }
+.auth-form.active { display: block; }
+.alert-msg { padding: 0.65rem; border-radius: 6px; font-size: 0.85rem; margin-bottom: 1rem; display: none; }
+.alert-msg.info { display: block; background: var(--accent-dim); border: 1px solid var(--accent); color: var(--accent); }
+.alert-msg.err { display: block; background: rgba(239,68,68,0.15); border: 1px solid var(--danger); color: var(--danger); }
+
+/* Reusable cards, tables, badges, and tabs */
+/* Cards, Grids, Tables */
+.grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+.grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 1.25rem; margin-bottom: 1.25rem; }
+.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.25rem; }
+.card h3 { margin-bottom: 0.85rem; font-size: 1.05rem; color: var(--accent); }
+.kpi-title { font-size: 0.82rem; color: var(--muted); }
+.kpi-val { font-size: 1.9rem; font-weight: 700; margin-top: 0.25rem; }
+
+table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.88rem; }
+th, td { text-align: left; padding: 0.65rem 0.75rem; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; }
+
+/* Risk Badges & Scan Result Box */
+.tag { padding: 0.2rem 0.55rem; border-radius: 4px; font-size: 0.75rem; font-weight: 700; display: inline-block; }
+.tag-high { background: rgba(239,68,68,0.18); color: var(--danger); }
+.tag-med { background: rgba(245,158,11,0.18); color: var(--warning); }
+.tag-low { background: rgba(16,185,129,0.18); color: var(--success); }
+
+.scan-result {
+  margin-top: 1.25rem; padding: 1.1rem; border-radius: 8px; background: var(--bg-input);
+  border: 1px solid var(--border); display: none;
+}
+.scan-result.show { display: block; }
+.scan-result ul { margin: 0.6rem 0 0 1.2rem; color: var(--muted); font-size: 0.9rem; }
+
+/* Sub-tabs inside Threat Intel & Forensics */
+.sub-tabs { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+.sub-tab {
+  background: var(--bg-card); border: 1px solid var(--border); color: var(--muted);
+  padding: 0.45rem 0.95rem; border-radius: 6px; cursor: pointer; font-size: 0.86rem;
+}
+.sub-tab.active { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+.sub-panel { display: none; }
+.sub-panel.active { display: block; }

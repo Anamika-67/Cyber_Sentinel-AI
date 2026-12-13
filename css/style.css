@@ -1,0 +1,42 @@
+:root {
+  --bg-main: #060a12;
+  --bg-sidebar: #0b1120;
+  --bg-card: #0f172a;
+  --bg-input: #070c18;
+  --border: #1e293b;
+  --accent: #00e5ff;
+  --accent-dim: rgba(0, 229, 255, 0.12);
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --danger: #ef4444;
+  --warning: #f59e0b;
+  --success: #10b981;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+body { background: var(--bg-main); color: var(--text); line-height: 1.5; }
+a { color: var(--accent); text-decoration: none; }
+
+/* Buttons & Inputs */
+.btn {
+  background: var(--accent); color: #041019; font-weight: 600; border: none;
+  padding: 0.6rem 1.2rem; border-radius: 6px; cursor: pointer; transition: 0.2s; font-size: 0.92rem;
+}
+.btn:hover { filter: brightness(1.1); }
+.btn-sm { padding: 0.35rem 0.75rem; font-size: 0.82rem; }
+.btn-outline {
+  background: transparent; color: var(--accent); border: 1px solid var(--accent);
+  padding: 0.55rem 1.1rem; border-radius: 6px; cursor: pointer; font-size: 0.9rem;
+}
+.btn-outline:hover { background: var(--accent-dim); }
+.btn-danger {
+  background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid var(--danger);
+  padding: 0.45rem 0.9rem; border-radius: 6px; cursor: pointer;
+}
+
+input, textarea, select {
+  width: 100%; background: var(--bg-input); border: 1px solid var(--border); color: var(--text);
+  padding: 0.65rem 0.85rem; border-radius: 6px; margin-bottom: 0.85rem; font-size: 0.92rem;
+}
+input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }

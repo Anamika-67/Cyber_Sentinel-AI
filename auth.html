@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Authentication — CyberSentinel AI</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/dashboard.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+</head>
+<body>
+  <div class="auth-wrapper">
+    <div class="auth-card">
+      <div class="brand" style="text-align:center; margin-bottom:1.2rem;">CyberSentinel <span>AI</span></div>
+
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-auth="login-form">Login</button>
+        <button class="auth-tab" data-auth="register-form">Register</button>
+        <button class="auth-tab" data-auth="forgot-form">Reset Password</button>
+      </div>
+
+      <div id="auth-alert" class="alert-msg"></div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="auth-form active">
+        <label>Email Address</label>
+        <input type="email" id="login-email" value="admin@cybersentinel.ai" required />
+        <label>Password</label>
+        <input type="password" id="login-password" value="Admin@123" required />
+        <button type="submit" class="btn" style="width:100%;">Sign In</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="auth-form">
+        <label>Full Name</label>
+        <input type="text" id="reg-name" placeholder="Monani Das" required />
+        <label>Email Address</label>
+        <input type="email" id="reg-email" placeholder="analyst@cybersentinel.ai" required />
+        <label>Password</label>
+        <input type="password" id="reg-password" placeholder="Create strong password" required />
+        <button type="submit" class="btn" style="width:100%;">Create Account &amp; Send OTP</button>
+      </form>
+
+      <!-- OTP Verification Form -->
+      <form id="otp-form" class="auth-form">
+        <p style="font-size:0.88rem; color:var(--muted); margin-bottom:0.8rem;">Enter the 6-digit verification code sent to <strong id="otp-email-display"></strong>.</p>
+        <label>6-Digit OTP</label>
+        <input type="text" id="otp-code" maxlength="6" placeholder="123456" required />
+        <button type="submit" class="btn" style="width:100%;">Verify &amp; Enter Console</button>
+      </form>
+
+      <!-- Forgot Password Form -->
+      <form id="forgot-form" class="auth-form">
+        <label>Registered Email</label>
+        <input type="email" id="forgot-email" placeholder="analyst@cybersentinel.ai" required />
+        <div id="forgot-step2" style="display:none;">
+          <label>OTP Code</label>
+          <input type="text" id="forgot-otp" maxlength="6" placeholder="Enter OTP" />
+          <label>New Password</label>
+          <input type="password" id="forgot-newpw" placeholder="Enter new password" />
+        </div>
+        <button type="submit" class="btn" id="forgot-btn" style="width:100%;">Request Reset OTP</button>
+      </form>
+
+      <div style="text-align:center; margin-top:1.2rem; font-size:0.85rem;">
+        <a href="index.html">&larr; Back to Landing Page</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script>
+    const alertBox = document.getElementById("auth-alert");
+    function showAlert(msg, type = "info") {
+      alertBox.textContent = msg;
+      alertBox.className = `alert-msg ${type}`;
+    }
+
+    // Tab switching
+    document.querySelectorAll(".auth-tab").forEach(tab => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".auth-tab").forEach(t => t.classList.remove("active"));
+        document.querySelectorAll(".auth-form").forEach(f => f.classList.remove("active"));
+        tab.classList.add("active");
+        document.getElementById(tab.dataset.auth).classList.add("active");
+        alertBox.className = "alert-msg";
+      });
+    });
+
+    if (new URLSearchParams(window.location.search).get("tab") === "register") {
+      document.querySelector('[data-auth="register-form"]').click();
+    }
+
+    let pendingEmail = "";
+
+    // Login
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("login-email").value;
+      const password = document.getElementById("login-password").value;
+      const res = await CyberAPI.login(email, password);
+      if (res.error) return showAlert(res.error, "err");
+      if (res.status === "unverified") {
+        pendingEmail = email;
+        document.getElementById("otp-email-display").textContent = email;
+        document.querySelectorAll(".auth-form").forEach(f => f.classList.remove("active"));
+        document.getElementById("otp-form").classList.add("active");
+        return showAlert(`Verification required. Demo OTP: ${res.demo_otp}`, "info");
+      }
+      window.location.href = "app.html";
+    });
+
+    // Register
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("reg-name").value;
+      const email = document.getElementById("reg-email").value;
+      const pw = document.getElementById("reg-password").value;
+      const res = await CyberAPI.register(name, email, pw);
+      if (res.error) return showAlert(res.error, "err");
+      pendingEmail = email;
+      document.getElementById("otp-email-display").textContent = email;
+      document.querySelectorAll(".auth-form").forEach(f => f.classList.remove("active"));
+      document.getElementById("otp-form").classList.add("active");
+      showAlert(`OTP sent! (Demo OTP: ${res.demo_otp})`, "info");
+    });
+
+    // OTP Verify
+    document.getElementById("otp-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const otp = document.getElementById("otp-code").value;
+      const res = await CyberAPI.verifyOtp(pendingEmail, otp);
+      if (res.error) return showAlert(res.error, "err");
+      window.location.href = "app.html";
+    });
+
+    // Forgot Password
+    let resetRequested = false;
+    document.getElementById("forgot-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("forgot-email").value;
+      if (!resetRequested) {
+        const res = await CyberAPI.forgotPassword(email);
+        if (res.error) return showAlert(res.error, "err");
+        resetRequested = true;
+        document.getElementById("forgot-step2").style.display = "block";
+        document.getElementById("forgot-btn").textContent = "Confirm New Password";
+        showAlert(`Reset OTP generated! (Demo OTP: ${res.demo_otp})`, "info");
+      } else {
+        const otp = document.getElementById("forgot-otp").value;
+        const newPw = document.getElementById("forgot-newpw").value;
+        const res = await CyberAPI.forgotPassword(email, otp, newPw);
+        if (res.error) return showAlert(res.error, "err");
+        showAlert("Password reset complete! You can now log in.", "info");
+        resetRequested = false;
+        document.getElementById("forgot-step2").style.display = "none";
+        document.getElementById("forgot-btn").textContent = "Request Reset OTP";
+      }
+    });
+  </script>
+</body>
+</html>
