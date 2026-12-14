@@ -404,7 +404,7 @@
         <section id="view-profile" class="view">
           <div class="page-intro">
             <h2>My Profile</h2>
-            <p>Manage your personal information, profile photograph, account type, student verification demonstration, and evaluated model metrics.</p>
+            <p>Manage your personal information, profile photograph, account type, subscription plan, and student verification details.</p>
           </div>
 
           <div id="profile-feedback"></div>
@@ -495,25 +495,24 @@
               </form>
             </div>
           </div>
-
-          <div class="card">
-            <h3>Evaluated Detection Model Metrics (From SQLite)</h3>
-            <p style="font-size:0.86rem; margin-bottom:0.85rem;">
-              Actual independent test-set metrics measured during evaluation and stored locally in SQLite. Overall accuracy is distinct from individual scan prediction scores.
-            </p>
-            <div id="profile-metrics-container"></div>
-          </div>
         </section>
 
         <!-- 9. SUBSCRIPTION PLANS (LOCAL ACADEMIC DEMONSTRATION) -->
         <section id="view-plans" class="view">
           <div class="page-intro">
-            <h2>Subscription Plans</h2>
-            <p>Explore plan tiers and manage your current workspace plan.</p>
+            <h2>Manage Subscription &amp; Plans</h2>
+            <p>Compare plan tiers, preview billing options, and activate or switch your workspace plan.</p>
           </div>
 
-          <div class="info-banner">
-            <strong>Local Academic Demonstration:</strong> CyberSentinel AI is a locally hosted university project. No payment gateways, credit card details, bank information, or real financial transactions exist. Plan switches and student trials below are simulated locally and persisted in SQLite.
+          <div class="info-banner" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+            <div>
+              <strong>Current Active Plan:</strong> <span id="plans-active-banner-name" class="tag tag-module">Free Plan</span>
+              <span style="margin-left:0.5rem;">Local academic demonstration &mdash; plan changes are saved in SQLite without real billing or card charges.</span>
+            </div>
+            <div style="display:inline-flex; gap:0.35rem; align-items:center;">
+              <button type="button" class="sub-tab active" id="billing-monthly-btn" style="margin:0; padding:0.3rem 0.7rem;">Monthly</button>
+              <button type="button" class="sub-tab" id="billing-annual-btn" style="margin:0; padding:0.3rem 0.7rem;">Annual (Save 20%)</button>
+            </div>
           </div>
 
           <div id="plans-feedback"></div>
@@ -524,7 +523,7 @@
               <div>
                 <span class="eyebrow" style="margin-bottom:0.35rem;">Starter</span>
                 <h3>Free Plan</h3>
-                <div class="plan-price">$0 <span>/ month</span></div>
+                <div class="plan-price" data-plan-price="Free">$0 <span>/ month</span></div>
                 <ul class="plan-features">
                   <li>Access to basic detection tools</li>
                   <li>Limited monthly scans</li>
@@ -539,9 +538,9 @@
             <!-- PRO PLAN -->
             <div class="plan-card" id="plan-card-Pro">
               <div>
-                <span class="eyebrow" style="margin-bottom:0.35rem;">Recommended Demo Tier</span>
+                <span class="eyebrow" style="margin-bottom:0.35rem;">Popular Tier</span>
                 <h3>Pro Plan</h3>
-                <div class="plan-price">$20 <span>/ month</span></div>
+                <div class="plan-price" data-plan-price="Pro">$20 <span>/ month</span></div>
                 <ul class="plan-features">
                   <li>Higher monthly scan allowance</li>
                   <li>Complete detection reports</li>
@@ -550,7 +549,7 @@
                   <li>Complete scan history</li>
                 </ul>
               </div>
-              <button type="button" class="btn plan-select-btn" data-plan="Pro" style="width:100%;">Upgrade to Pro (Demo)</button>
+              <button type="button" class="btn plan-select-btn" data-plan="Pro" style="width:100%;">Upgrade to Pro</button>
             </div>
 
             <!-- BUSINESS PLAN -->
@@ -558,7 +557,7 @@
               <div>
                 <span class="eyebrow" style="margin-bottom:0.35rem;">Organization</span>
                 <h3>Business Plan</h3>
-                <div class="plan-price">$50 <span>/ month</span></div>
+                <div class="plan-price" data-plan-price="Business">$50 <span>/ month</span></div>
                 <ul class="plan-features">
                   <li>Higher usage allowance</li>
                   <li>All Pro detection capabilities</li>
@@ -567,7 +566,7 @@
                   <li>Full stored report retrieval</li>
                 </ul>
               </div>
-              <button type="button" class="btn-outline plan-select-btn" data-plan="Business" style="width:100%;">Choose Business (Demo)</button>
+              <button type="button" class="btn-outline plan-select-btn" data-plan="Business" style="width:100%;">Choose Business</button>
             </div>
           </div>
 
@@ -651,6 +650,24 @@
         </section>
 
       </main>
+    </div>
+  </div>
+
+  <!-- Subscription Plan Confirmation Modal (Local Academic Demo Checkout) -->
+  <div id="plan-checkout-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="plan-checkout-title">
+    <div class="modal-box" style="max-width:520px;">
+      <div class="modal-header">
+        <h3 id="plan-checkout-title" style="margin:0;">Confirm Plan Selection</h3>
+        <button type="button" id="close-plan-modal" class="btn-outline btn-sm">Cancel</button>
+      </div>
+      <div id="plan-checkout-summary"></div>
+      <div class="info-banner" style="margin-top:1rem; font-size:0.82rem;">
+        <strong>Local Academic Demonstration:</strong> No real payment gateway or card data is processed. Clicking confirm immediately updates your active subscription plan in local SQLite storage.
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:0.65rem; margin-top:1.15rem;">
+        <button type="button" id="cancel-plan-modal-btn" class="btn-outline btn-sm">Cancel</button>
+        <button type="button" id="confirm-plan-activate-btn" class="btn btn-sm">Confirm &amp; Activate Plan</button>
+      </div>
     </div>
   </div>
 

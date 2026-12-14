@@ -113,53 +113,82 @@ window.loadProfile = async function () {
   toggleStudentPanelVisibility();
   renderStudentStatusBox(p);
   await renderProfileAvatar(p);
-
-  // Load evaluated model metrics table from SQLite
-  const metricsBox = document.getElementById("profile-metrics-container");
-  const mRes = await CyberAPI.getModelMetrics();
-  if (!mRes || mRes.error || !(mRes.metrics || []).length) {
-    metricsBox.innerHTML = `<div class="empty-state">No model evaluation metrics recorded in SQLite yet.</div>`;
-    return;
-  }
-
-  metricsBox.innerHTML = `
-    <div style="overflow-x:auto;">
-      <table>
-        <thead>
-          <tr>
-            <th>Module</th>
-            <th>Model</th>
-            <th>Dataset</th>
-            <th>Accuracy</th>
-            <th>Precision</th>
-            <th>Recall</th>
-            <th>F1-Score</th>
-            <th>FPR</th>
-            <th>FNR</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${mRes.metrics
-            .map(
-              (m) => `
-            <tr>
-              <td><span class="tag tag-module">${escapeHtml(formatModuleName(m.module_type))}</span></td>
-              <td>${escapeHtml(m.model_name)} <span style="color:var(--text-secondary); font-size:0.78rem;">(${escapeHtml(m.model_version)})</span></td>
-              <td style="font-size:0.82rem;">${escapeHtml(m.dataset_name)}</td>
-              <td><strong>${(m.accuracy * 100).toFixed(2)}%</strong></td>
-              <td>${(m.precision * 100).toFixed(2)}%</td>
-              <td>${(m.recall * 100).toFixed(2)}%</td>
-              <td>${(m.f1_score * 100).toFixed(2)}%</td>
-              <td>${(m.false_positive_rate * 100).toFixed(2)}%</td>
-              <td>${(m.false_negative_rate * 100).toFixed(2)}%</td>
-            </tr>`
-            )
-            .join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
 };
+
+let selectedBillingCycle = "monthly";
+let pendingPlanToActivate = null;
+
+const PLAN_DETAILS = {
+  Free: {
+    monthly: "$0 / month",
+    annual: "$0 / year",
+    features: [
+      "Access to all four core detection modules",
+      "Limited monthly scans",
+      "Basic detection reports & Scan History",
+      "Basic Knowledge Graph access",
+    ],
+  },
+  Pro: {
+    monthly: "$20 / month",
+    annual: "$16 / month ($192 billed annually — demo)",
+    features: [
+      "Higher monthly scan allowance",
+      "Complete detection reports",
+      "Full image forensic information",
+      "Detailed Knowledge Graph & full Scan History",
+    ],
+  },
+  Business: {
+    monthly: "$50 / month",
+    annual: "$40 / month ($480 billed annually — demo)",
+    features: [
+      "Higher usage allowance",
+      "All Pro detection capabilities",
+      "Extended analysis history & Business account profile",
+      "Full stored report and original file retrieval",
+    ],
+  },
+};
+
+function updateDisplayedPlanPrices() {
+  const map = {
+    Free: selectedBillingCycle === "annual" ? "$0 <span>/ year</span>" : "$0 <span>/ month</span>",
+    Pro: selectedBillingCycle === "annual" ? "$16 <span>/ mo (annual demo)</span>" : "$20 <span>/ month</span>",
+    Business: selectedBillingCycle === "annual" ? "$40 <span>/ mo (annual demo)</span>" : "$50 <span>/ month</span>",
+  };
+  Object.entries(map).forEach(([tier, html]) => {
+    const el = document.querySelector(`[data-plan-price="${tier}"]`);
+    if (el) el.innerHTML = html;
+  });
+}
+
+function openPlanCheckoutModal(plan) {
+  const modal = document.getElementById("plan-checkout-modal");
+  const titleEl = document.getElementById("plan-checkout-title");
+  const summaryEl = document.getElementById("plan-checkout-summary");
+  const info = PLAN_DETAILS[plan];
+  if (!modal || !info) return;
+
+  pendingPlanToActivate = plan;
+  const priceText = selectedBillingCycle === "annual" ? info.annual : info.monthly;
+  titleEl.textContent = `Activate ${plan} Plan`;
+  summaryEl.innerHTML = `
+    <table class="kv-table" style="margin-bottom:0.9rem;">
+      <tbody>
+        <tr><td>Selected Plan</td><td><strong>${escapeHtml(plan)} Plan</strong></td></tr>
+        <tr><td>Billing Preview</td><td>${escapeHtml(priceText)}</td></tr>
+        <tr><td>Account</td><td>${escapeHtml(cachedProfile?.email || "Current Account")}</td></tr>
+        <tr><td>Activation</td><td>Immediate (persisted in SQLite)</td></tr>
+      </tbody>
+    </table>
+    <h4 style="margin-top:0.5rem;">Included in ${escapeHtml(plan)} Plan</h4>
+    <ul style="margin:0.4rem 0 0 1.2rem; font-size:0.86rem; color:var(--text-secondary);">
+      ${info.features.map((f) => `<li style="margin-bottom:0.25rem;">${escapeHtml(f)}</li>`).join("")}
+    </ul>
+  `;
+  modal.classList.remove("hidden");
+}
 
 window.loadPlans = async function () {
   const res = await CyberAPI.getProfile();
@@ -169,6 +198,11 @@ window.loadPlans = async function () {
   window.refreshSidebarUser(p);
 
   const currentPlan = p.subscription_plan || "Free";
+  const bannerTag = document.getElementById("plans-active-banner-name");
+  if (bannerTag) bannerTag.textContent = `${currentPlan} Plan`;
+
+  updateDisplayedPlanPrices();
+
   ["Free", "Pro", "Business"].forEach((tier) => {
     const card = document.getElementById(`plan-card-${tier}`);
     const btn = card?.querySelector(".plan-select-btn");
@@ -179,11 +213,11 @@ window.loadPlans = async function () {
     if (isCurrent) {
       btn.textContent = "Current Plan";
     } else if (tier === "Free") {
-      btn.textContent = "Switch to Free (Demo)";
+      btn.textContent = "Switch to Free";
     } else if (tier === "Pro") {
-      btn.textContent = "Upgrade to Pro (Demo)";
+      btn.textContent = "Upgrade to Pro";
     } else {
-      btn.textContent = "Choose Business (Demo)";
+      btn.textContent = "Choose Business";
     }
   });
 
@@ -346,24 +380,70 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // Subscription Plans demo switches
+  // Billing cycle toggle (Monthly vs Annual Demo Preview)
+  const monthlyBtn = document.getElementById("billing-monthly-btn");
+  const annualBtn = document.getElementById("billing-annual-btn");
+  if (monthlyBtn && annualBtn) {
+    monthlyBtn.addEventListener("click", () => {
+      selectedBillingCycle = "monthly";
+      monthlyBtn.classList.add("active");
+      annualBtn.classList.remove("active");
+      updateDisplayedPlanPrices();
+    });
+    annualBtn.addEventListener("click", () => {
+      selectedBillingCycle = "annual";
+      annualBtn.classList.add("active");
+      monthlyBtn.classList.remove("active");
+      updateDisplayedPlanPrices();
+    });
+  }
+
+  // Subscription Plans -> open confirmation checkout modal
   document.querySelectorAll(".plan-select-btn").forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      const plan = btn.dataset.plan;
-      btn.disabled = true;
+    btn.addEventListener("click", () => {
+      openPlanCheckoutModal(btn.dataset.plan);
+    });
+  });
+
+  const planModal = document.getElementById("plan-checkout-modal");
+  const closePlanModal = () => {
+    if (planModal) planModal.classList.add("hidden");
+    pendingPlanToActivate = null;
+  };
+  document.getElementById("close-plan-modal")?.addEventListener("click", closePlanModal);
+  document.getElementById("cancel-plan-modal-btn")?.addEventListener("click", closePlanModal);
+  if (planModal) {
+    planModal.addEventListener("click", (e) => {
+      if (e.target === planModal) closePlanModal();
+    });
+  }
+
+  const confirmPlanBtn = document.getElementById("confirm-plan-activate-btn");
+  if (confirmPlanBtn) {
+    confirmPlanBtn.addEventListener("click", async () => {
+      if (!pendingPlanToActivate) return;
+      const targetPlan = pendingPlanToActivate;
+      confirmPlanBtn.disabled = true;
+      confirmPlanBtn.textContent = "Activating...";
       try {
-        const res = await CyberAPI.switchPlan(plan);
+        const res = await CyberAPI.switchPlan(targetPlan);
+        closePlanModal();
         if (res.error) {
           setFeedback("plans-feedback", res.error, true);
         } else {
-          setFeedback("plans-feedback", res.message || `Switched to ${plan} plan (demo).`);
+          setFeedback(
+            "plans-feedback",
+            `${targetPlan} Plan activated (${selectedBillingCycle} preview) and saved to SQLite at ${formatDateTime(new Date().toISOString())}.`
+          );
           await window.loadPlans();
+          await window.loadProfile();
         }
       } finally {
-        await window.loadPlans();
+        confirmPlanBtn.disabled = false;
+        confirmPlanBtn.textContent = "Confirm & Activate Plan";
       }
     });
-  });
+  }
 
   // Student Offer shortcut -> open Profile with Student selected
   const goStudentBtn = document.getElementById("btn-go-student-apply");
