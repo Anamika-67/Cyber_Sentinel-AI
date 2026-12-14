@@ -1,6 +1,6 @@
 /* =========================================================================
-   CyberSentinel AI — High-Contrast Navy, Radiant Blue & White Design System
-   Modern cybersecurity typography (Inter) + fluid scroll-reveal movement.
+   CyberSentinel AI — Dark Blue Radiant Theme Design System
+   Deep midnight navy surfaces, luminous sapphire accents & crisp readability.
    ========================================================================= */
 
 @font-face {
@@ -26,46 +26,48 @@
 }
 
 :root {
-  /* High-Contrast Navy + Radiant Blue & White Palette */
-  --bg-primary: #FFFFFF;
-  --bg-secondary: #EFF6FF;
-  --bg-surface: #F7FAFF;
-  --navy-deep: #040E22;
-  --navy-mid: #0B214A;
-  --navy-bright: #163C7A;
-  --accent-blue: #2563EB;
-  --accent-blue-dark: #1D4ED8;
+  /* Dark Blue Theme Palette */
+  --bg-primary: #040C1D;
+  --bg-secondary: #07152E;
+  --bg-surface: #0B1D3D;
+  --bg-input: #061126;
+  --navy-deep: #030916;
+  --navy-mid: #0B1D3D;
+  --navy-bright: #16366B;
+  --accent-blue: #3B82F6;
+  --accent-blue-bright: #60A5FA;
+  --accent-blue-dark: #2563EB;
   --accent-sky: #38BDF8;
-  --accent-soft: #DBEAFE;
-  --earthy-brown: #1D4ED8;
-  --text-primary: #0B1528;
-  --text-secondary: #475569;
-  --border: #D6E4F5;
-  --border-strong: #AEC9F0;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --earthy-brown: #60A5FA;
+  --text-primary: #F1F5F9;
+  --text-secondary: #94A3B8;
+  --border: #1A315A;
+  --border-strong: #2A4B84;
 
-  /* Radiant Blue-White & Navy-Blue Gradients */
+  /* Dark Blue Radiant Gradients */
   --radiant-hero:
-    radial-gradient(ellipse 70% 65% at 84% 18%, rgba(56, 189, 248, 0.28) 0%, rgba(37, 99, 235, 0.24) 40%, rgba(4, 14, 34, 0) 74%),
-    radial-gradient(ellipse 55% 55% at 12% 88%, rgba(37, 99, 235, 0.25) 0%, rgba(4, 14, 34, 0) 70%),
-    linear-gradient(135deg, #040D21 0%, #091D42 52%, #0F2E68 100%);
-  --radiant-band: linear-gradient(135deg, #EEF6FF 0%, #FFFFFF 54%, #E6F2FF 100%);
+    radial-gradient(ellipse 75% 65% at 84% 15%, rgba(56, 189, 248, 0.24) 0%, rgba(37, 99, 235, 0.22) 38%, rgba(4, 12, 29, 0) 72%),
+    radial-gradient(ellipse 60% 55% at 12% 88%, rgba(37, 99, 235, 0.20) 0%, rgba(4, 12, 29, 0) 68%),
+    linear-gradient(135deg, #030A18 0%, #071633 52%, #0C234E 100%);
+  --radiant-band: linear-gradient(135deg, #061229 0%, #0A1B3A 55%, #07152F 100%);
   --radiant-highlight:
-    radial-gradient(ellipse 75% 80% at 50% 0%, rgba(56, 189, 248, 0.28) 0%, rgba(11, 33, 74, 0) 70%),
-    linear-gradient(135deg, #05122B 0%, #0D2758 55%, #1D4ED8 100%);
-  --radiant-sidebar: linear-gradient(180deg, #F5FAFF 0%, #EAF3FF 55%, #F8FBFF 100%);
-  --radiant-btn: linear-gradient(135deg, #1D4ED8 0%, #2563EB 52%, #3B82F6 100%);
-  --radiant-btn-hover: linear-gradient(135deg, #1E40AF 0%, #1D4ED8 55%, #2563EB 100%);
-  --radiant-card: linear-gradient(180deg, #FFFFFF 0%, #F8FBFF 100%);
+    radial-gradient(ellipse 75% 85% at 50% 0%, rgba(59, 130, 246, 0.30) 0%, rgba(7, 21, 46, 0) 70%),
+    linear-gradient(135deg, #06132B 0%, #0E2758 55%, #1A428A 100%);
+  --radiant-sidebar: linear-gradient(180deg, #061229 0%, #081835 55%, #050F23 100%);
+  --radiant-btn: linear-gradient(135deg, #2563EB 0%, #3B82F6 55%, #0EA5E9 100%);
+  --radiant-btn-hover: linear-gradient(135deg, #1D4ED8 0%, #2563EB 55%, #0284C7 100%);
+  --radiant-card: linear-gradient(180deg, #0D2042 0%, #081630 100%);
 
-  /* Semantic Risk Tones */
-  --risk-low: #15803D;
-  --risk-low-bg: rgba(21, 128, 61, 0.10);
-  --risk-suspicious: #C2410C;
-  --risk-suspicious-bg: rgba(217, 119, 6, 0.12);
-  --risk-high: #B91C1C;
-  --risk-high-bg: rgba(185, 28, 28, 0.11);
-  --risk-uncertain: #64748B;
-  --risk-uncertain-bg: rgba(100, 116, 139, 0.12);
+  /* Semantic Risk Tones (High Contrast on Dark Blue) */
+  --risk-low: #34D399;
+  --risk-low-bg: rgba(16, 185, 129, 0.14);
+  --risk-suspicious: #FBBF24;
+  --risk-suspicious-bg: rgba(245, 158, 11, 0.15);
+  --risk-high: #F87171;
+  --risk-high-bg: rgba(239, 68, 68, 0.16);
+  --risk-uncertain: #94A3B8;
+  --risk-uncertain-bg: rgba(148, 163, 184, 0.14);
 
   /* Typography */
   --font-display: 'Inter', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
@@ -92,6 +94,7 @@ html {
   font-size: 16px;
   background: var(--bg-primary);
   color: var(--text-primary);
+  color-scheme: dark;
 }
 
 body {
@@ -104,14 +107,14 @@ body {
   overflow-x: hidden;
 }
 
-/* Scrollbar */
+/* Dark Blue Scrollbar */
 ::-webkit-scrollbar { width: 7px; height: 7px; }
-::-webkit-scrollbar-track { background: #EEF4FC; }
-::-webkit-scrollbar-thumb { background: #B8D2F5; border-radius: 4px; }
-::-webkit-scrollbar-thumb:hover { background: #2563EB; }
-* { scrollbar-width: thin; scrollbar-color: #B8D2F5 #EEF4FC; }
+::-webkit-scrollbar-track { background: #050F23; }
+::-webkit-scrollbar-thumb { background: #1E3A6E; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #3B82F6; }
+* { scrollbar-width: thin; scrollbar-color: #1E3A6E #050F23; }
 
-/* Bold Enterprise Security Typography */
+/* Typography */
 h1, h2, h3 {
   font-family: var(--font-display);
   font-weight: 600;
@@ -127,26 +130,26 @@ h4 {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--text-primary);
+  color: #CBD5E1;
   margin: 1.15rem 0 0.5rem;
 }
 
 p { color: var(--text-secondary); }
 a {
-  color: var(--accent-blue);
+  color: var(--accent-blue-bright);
   text-decoration: none;
   transition: color var(--transition-ui);
 }
-a:hover { color: var(--accent-blue-dark); }
+a:hover { color: #93C5FD; }
 
 code {
   font-family: Consolas, 'Courier New', monospace;
   font-size: 0.84rem;
-  background: var(--bg-secondary);
+  background: #061126;
   border: 1px solid var(--border);
   padding: 0.14rem 0.42rem;
   border-radius: 4px;
-  color: #1E3A8A;
+  color: #93C5FD;
   word-break: break-all;
 }
 
@@ -159,15 +162,15 @@ code {
   font-weight: 600;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--accent-blue);
-  background: rgba(37, 99, 235, 0.08);
-  border: 1px solid rgba(37, 99, 235, 0.18);
+  color: #93C5FD;
+  background: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(96, 165, 250, 0.30);
   padding: 0.28rem 0.75rem;
   border-radius: 999px;
   margin-bottom: 1rem;
 }
 
-/* Consistent Radiant Blue Buttons */
+/* Radiant Blue Buttons */
 .btn, .btn-outline, .btn-ghost, .btn-danger {
   display: inline-flex;
   align-items: center;
@@ -189,26 +192,26 @@ code {
 .btn {
   background: var(--radiant-btn);
   color: #FFFFFF;
-  border: 1px solid #2563EB;
-  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.26);
+  border: 1px solid #3B82F6;
+  box-shadow: 0 4px 16px rgba(37, 99, 235, 0.32);
 }
 .btn:hover:not(:disabled) {
   background: var(--radiant-btn-hover);
-  border-color: #1D4ED8;
+  border-color: #60A5FA;
   color: #FFFFFF;
   transform: translateY(-1px);
-  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.34);
+  box-shadow: 0 8px 24px rgba(59, 130, 246, 0.42);
 }
 
 .btn-outline {
-  background: #FFFFFF;
-  color: #1E3A8A;
+  background: rgba(11, 29, 61, 0.65);
+  color: #E2E8F0;
   border: 1px solid var(--border-strong);
 }
 .btn-outline:hover:not(:disabled) {
-  background: #EFF6FF;
-  border-color: #2563EB;
-  color: #1D4ED8;
+  background: rgba(37, 99, 235, 0.22);
+  border-color: #60A5FA;
+  color: #FFFFFF;
   transform: translateY(-1px);
 }
 
@@ -220,19 +223,19 @@ code {
   padding: 0 0.75rem;
 }
 .btn-ghost:hover:not(:disabled) {
-  background: var(--bg-secondary);
-  color: var(--accent-blue);
+  background: rgba(59, 130, 246, 0.14);
+  color: #93C5FD;
 }
 
 .btn-danger {
-  background: #FFFFFF;
+  background: rgba(239, 68, 68, 0.10);
   color: var(--risk-high);
-  border: 1px solid rgba(185, 28, 28, 0.45);
+  border: 1px solid rgba(248, 113, 113, 0.45);
 }
 .btn-danger:hover:not(:disabled) {
-  background: var(--risk-high);
+  background: #DC2626;
   color: #FFFFFF;
-  border-color: var(--risk-high);
+  border-color: #EF4444;
 }
 
 .btn-sm {
@@ -242,18 +245,18 @@ code {
 }
 
 button:disabled, .btn:disabled, .btn-outline:disabled, .btn-danger:disabled {
-  opacity: 0.52;
+  opacity: 0.48;
   cursor: not-allowed;
   transform: none;
   box-shadow: none;
 }
 
-/* Form Controls */
+/* Dark Blue Form Controls */
 label {
   display: block;
   font-size: 0.8rem;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: #CBD5E1;
   margin-bottom: 0.35rem;
 }
 
@@ -268,7 +271,7 @@ textarea,
 select {
   width: 100%;
   min-height: var(--control-height);
-  background: #FFFFFF;
+  background: var(--bg-input);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   color: var(--text-primary);
@@ -276,7 +279,11 @@ select {
   margin-bottom: 1rem;
   font-family: var(--font-sans);
   font-size: 0.9rem;
-  transition: border-color var(--transition-ui), box-shadow var(--transition-ui);
+  transition: border-color var(--transition-ui), box-shadow var(--transition-ui), background-color var(--transition-ui);
+}
+
+input::placeholder, textarea::placeholder {
+  color: #64748B;
 }
 
 textarea {
@@ -287,29 +294,21 @@ textarea {
 
 input:focus, textarea:focus, select:focus {
   outline: none;
-  border-color: #2563EB;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.16);
+  border-color: #3B82F6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+  background: #08152F;
 }
 
-/* Fluid Scroll-Triggered Movement (Up, Left, Right, Scale) */
+/* Scroll-Triggered Movement */
 .reveal {
   opacity: 0;
   transform: translateY(24px);
   transition: opacity var(--transition-reveal), transform var(--transition-reveal);
 }
-.reveal.reveal-left {
-  transform: translateX(-28px);
-}
-.reveal.reveal-right {
-  transform: translateX(28px);
-}
-.reveal.reveal-scale {
-  transform: translateY(20px) scale(0.97);
-}
-.reveal.is-visible {
-  opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
-}
+.reveal.reveal-left { transform: translateX(-28px); }
+.reveal.reveal-right { transform: translateX(28px); }
+.reveal.reveal-scale { transform: translateY(20px) scale(0.97); }
+.reveal.is-visible { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 .reveal-delay-1 { transition-delay: 100ms; }
 .reveal-delay-2 { transition-delay: 190ms; }
 .reveal-delay-3 { transition-delay: 280ms; }
