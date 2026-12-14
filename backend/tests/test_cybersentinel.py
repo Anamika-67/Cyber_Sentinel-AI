@@ -439,3 +439,149 @@ def test_offline_model_status_and_metrics(client: TestClient) -> None:
     ).json()["token"]
     not_found = client.get("/api/history/999999", headers=_auth_header(token))
     assert not_found.status_code == 404
+
+
+def test_profile_student_trial_plans_activity_and_settings(client: TestClient) -> None:
+    auth_rate_limiter.reset()
+
+    # Verify new local editorial assets & fonts serve offline with HTTP 200
+    for asset_path in (
+        "/assets/icons/cybersentinel-logo.jpg",
+        "/assets/fonts/cormorant-garamond-latin-400.woff2",
+        "/assets/fonts/inter-latin-400.woff2",
+        "/js/sidebar.js",
+        "/js/profile.js",
+    ):
+        assert client.get(asset_path).status_code == 200
+
+    # Login as Alice
+    token = client.post(
+        "/api/auth/login",
+        json={"email": "alice@test.local", "password": "SecurePassword123"},
+    ).json()["token"]
+    headers = _auth_header(token)
+
+    # 1. Profile update (Individual -> Student with education details)
+    upd = client.put(
+        "/api/profile",
+        headers=headers,
+        json={
+            "name": "Alice Updated",
+            "phone": "+91-9876543210",
+            "bio": "Final-year cybersecurity student.",
+            "account_type": "Student",
+            "university_name": "Brainware University",
+            "course_degree": "BCA",
+            "university_email": "alice@brainwareuniversity.ac.in",
+            "graduation_year": "2026",
+        },
+    )
+    assert upd.status_code == 200
+    prof = upd.json()["profile"]
+    assert prof["name"] == "Alice Updated"
+    assert prof["phone"] == "+91-9876543210"
+    assert prof["account_type"] == "Student"
+    # MUST NOT auto-verify merely because of educational domain
+    assert prof["student_verification_status"] == "submitted_pending_review"
+    assert prof["subscription_plan"] == "Free"
+
+    # 2. Profile photograph upload, invalid signature rejection, retrieval, deletion
+    bad_avatar = client.post(
+        "/api/profile/photo",
+        headers=headers,
+        files={"file": ("bad.jpg", b"not-a-real-image", "image/jpeg")},
+    )
+    assert bad_avatar.status_code == 400
+
+    png_bytes = _make_png_bytes()
+    ok_avatar = client.post(
+        "/api/profile/photo",
+        headers=headers,
+        files={"file": ("avatar.png", png_bytes, "image/png")},
+    )
+    assert ok_avatar.status_code == 200
+    assert ok_avatar.json()["profile"]["has_profile_photo"] is True
+
+    get_avatar = client.get("/api/profile/photo", headers=headers)
+    assert get_avatar.status_code == 200
+    assert get_avatar.content == png_bytes
+
+    del_avatar = client.delete("/api/profile/photo", headers=headers)
+    assert del_avatar.status_code == 200
+    assert del_avatar.json()["profile"]["has_profile_photo"] is False
+    assert client.get("/api/profile/photo", headers=headers).status_code == 404
+
+    # 3. Transparent 2-step local demo Student Pro trial
+    sub_trial = client.post(
+        "/api/profile/student-trial",
+        headers=headers,
+        json={"action": "submit", "university_email": "alice@brainwareuniversity.ac.in"},
+    )
+    assert sub_trial.status_code == 200
+    assert sub_trial.json()["status"] == "submitted_pending_review"
+
+    confirm_trial = client.post(
+        "/api/profile/student-trial",
+        headers=headers,
+        json={"action": "confirm_demo"},
+    )
+    assert confirm_trial.status_code == 200
+    trial_prof = confirm_trial.json()["profile"]
+    assert trial_prof["student_verification_status"] == "demo_verified"
+    assert trial_prof["subscription_plan"] == "Pro"
+    assert trial_prof["trial_start_date"] is not None
+    assert trial_prof["trial_expiration_date"] is not None
+
+    # 4. Subscription demonstration plan switching
+    switch_biz = client.post("/api/subscription/plan", headers=headers, json={"plan": "Business"})
+    assert switch_biz.status_code == 200
+    assert switch_biz.json()["profile"]["subscription_plan"] == "Business"
+
+    # 5. Recent Activity grouped by date with privacy-safe titles
+    act = client.get("/api/activity/recent", headers=headers)
+    assert act.status_code == 200
+    act_data = act.json()
+    assert act_data["total"] >= 1
+    assert any(g["label"] == "Today" for g in act_data["groups"])
+    first_item = act_data["groups"][0]["items"][0]
+    assert "http://" not in first_item["title"]
+
+    # 6. Date-range filtering on Scan History
+    today_iso = database.utc_now_iso()[:10]
+    hist_today = client.get(
+        f"/api/history?date_from={today_iso}&date_to={today_iso}", headers=headers
+    )
+    assert hist_today.status_code == 200
+    assert hist_today.json()["count"] >= 1
+
+    hist_future = client.get("/api/history?date_from=2099-01-01", headers=headers)
+    assert hist_future.status_code == 200
+    assert hist_future.json()["count"] == 0
+
+    # 7. Secure Password Change
+    wrong_pw = client.post(
+        "/api/profile/password",
+        headers=headers,
+        json={"current_password": "WrongPassword9", "new_password": "NewPassword456"},
+    )
+    assert wrong_pw.status_code == 401
+
+    good_pw = client.post(
+        "/api/profile/password",
+        headers=headers,
+        json={"current_password": "SecurePassword123", "new_password": "NewPassword456"},
+    )
+    assert good_pw.status_code == 200
+
+    relogin = client.post(
+        "/api/auth/login",
+        json={"email": "alice@test.local", "password": "NewPassword456"},
+    )
+    assert relogin.status_code == 200
+
+    # 8. Clear all user scan history
+    cleared = client.delete("/api/history", headers=headers)
+    assert cleared.status_code == 200
+    assert cleared.json()["deleted_count"] >= 1
+    assert client.get("/api/history", headers=headers).json()["count"] == 0
+

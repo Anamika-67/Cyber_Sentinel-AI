@@ -1,5 +1,5 @@
 // =========================================================================
-// CyberSentinel AI — REST API Client
+// CyberSentinel AI — REST API Client & Safe Formatting Helpers
 // Strictly communicates with the local FastAPI backend. No mock fallbacks.
 // =========================================================================
 const API_BASE = "/api";
@@ -21,6 +21,13 @@ function formatDateTime(isoStr) {
   return d.toLocaleString();
 }
 
+function formatShortDate(isoStr) {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return String(isoStr).slice(0, 10);
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 function formatModuleName(moduleKey) {
   const map = {
     phishing: "Phishing Detection",
@@ -37,6 +44,20 @@ function riskBadgeClass(riskLevel) {
   if (low === "suspicious") return "tag-med";
   if (low === "low detected risk") return "tag-low";
   return "tag-neutral";
+}
+
+function getUserInitials(name, email) {
+  const src = (name || email || "CS").trim();
+  const parts = src.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  }
+  return src.slice(0, 2).toUpperCase();
+}
+
+function applySavedMotionPreference() {
+  const reduced = localStorage.getItem("cs_reduced_motion") === "1";
+  document.body.classList.toggle("reduced-motion", reduced);
 }
 
 async function apiRequest(endpoint, options = {}) {
@@ -56,8 +77,7 @@ async function apiRequest(endpoint, options = {}) {
     if (res.status === 401) {
       const errData = await res.json().catch(() => ({}));
       const msg = errData.detail || "Session expired. Please sign in again.";
-      // Redirect only if we are inside app.html and not actively trying to log in
-      if (!endpoint.startsWith("/auth/login") && !endpoint.startsWith("/auth/register")) {
+      if (!endpoint.startsWith("/auth/login") && !endpoint.startsWith("/auth/register") && !endpoint.startsWith("/profile/password")) {
         localStorage.removeItem("cs_token");
         localStorage.removeItem("cs_user");
         if (window.location.pathname.endsWith("app.html")) {
@@ -136,6 +156,87 @@ const CyberAPI = {
     return apiRequest("/auth/me");
   },
 
+  // Profile, Student Trial & Subscription Demo
+  async getProfile() {
+    return apiRequest("/profile");
+  },
+
+  async updateProfile(data) {
+    const res = await apiRequest("/profile", {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+    if (res && res.profile) {
+      localStorage.setItem("cs_user", JSON.stringify(res.profile));
+    }
+    return res;
+  },
+
+  async uploadProfilePhoto(file) {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await apiRequest("/profile/photo", {
+      method: "POST",
+      body: fd,
+    });
+    if (res && res.profile) {
+      localStorage.setItem("cs_user", JSON.stringify(res.profile));
+    }
+    return res;
+  },
+
+  async fetchProfilePhotoBlob() {
+    const token = localStorage.getItem("cs_token");
+    if (!token) return null;
+    const res = await fetch(`${API_BASE}/profile/photo`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    return await res.blob();
+  },
+
+  async deleteProfilePhoto() {
+    const res = await apiRequest("/profile/photo", { method: "DELETE" });
+    if (res && res.profile) {
+      localStorage.setItem("cs_user", JSON.stringify(res.profile));
+    }
+    return res;
+  },
+
+  async changePassword(current_password, new_password) {
+    return apiRequest("/profile/password", {
+      method: "POST",
+      body: JSON.stringify({ current_password, new_password }),
+    });
+  },
+
+  async studentTrial(payload) {
+    const res = await apiRequest("/profile/student-trial", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    if (res && res.profile) {
+      localStorage.setItem("cs_user", JSON.stringify(res.profile));
+    }
+    return res;
+  },
+
+  async switchPlan(plan) {
+    const res = await apiRequest("/subscription/plan", {
+      method: "POST",
+      body: JSON.stringify({ plan }),
+    });
+    if (res && res.profile) {
+      localStorage.setItem("cs_user", JSON.stringify(res.profile));
+    }
+    return res;
+  },
+
+  // Recent Activity for Sidebar
+  async getRecentActivity(limit = 40) {
+    return apiRequest(`/activity/recent?limit=${encodeURIComponent(limit)}`);
+  },
+
   // Four Detection Modules
   async scanPhishing(text, sender = "") {
     return apiRequest("/scan/phishing", {
@@ -176,11 +277,13 @@ const CyberAPI = {
   },
 
   // Scan History & File Retrieval
-  async getHistory({ module = "", risk_level = "", search = "" } = {}) {
+  async getHistory({ module = "", risk_level = "", search = "", date_from = "", date_to = "" } = {}) {
     const params = new URLSearchParams();
     if (module) params.set("module", module);
     if (risk_level) params.set("risk_level", risk_level);
     if (search) params.set("search", search);
+    if (date_from) params.set("date_from", date_from);
+    if (date_to) params.set("date_to", date_to);
     const qs = params.toString();
     return apiRequest(`/history${qs ? "?" + qs : ""}`);
   },
@@ -193,6 +296,10 @@ const CyberAPI = {
     return apiRequest(`/history/${encodeURIComponent(scanId)}`, {
       method: "DELETE",
     });
+  },
+
+  async clearAllHistory() {
+    return apiRequest("/history", { method: "DELETE" });
   },
 
   async fetchScanFileBlob(scanId, download = false) {

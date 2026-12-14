@@ -110,12 +110,8 @@ def authenticate_user_account(payload: LoginRequest, request: Request) -> dict[s
             detail="Invalid email address or password.",
         )
 
-    public_user = {
-        "user_id": user_row["user_id"],
-        "name": user_row["name"],
-        "email": user_row["email"],
-        "created_at": user_row["created_at"],
-    }
+    public_user = database.get_user_by_id(int(user_row["user_id"]))
+    assert public_user is not None
     token, expires_at = create_access_token(
         public_user["user_id"], public_user["email"], public_user["name"]
     )

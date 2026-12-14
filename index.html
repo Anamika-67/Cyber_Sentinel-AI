@@ -3,86 +3,692 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CyberSentinel AI — Defensive Cybersecurity Detection Platform</title>
+  <title>CyberSentinel AI — A Smarter Approach to Digital Security</title>
+  <link rel="icon" type="image/jpeg" href="assets/icons/cybersentinel-logo.jpg" />
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/components.css" />
   <link rel="stylesheet" href="css/dashboard.css" />
   <link rel="stylesheet" href="css/responsive.css" />
 </head>
 <body>
-  <nav class="landing-nav">
-    <div class="brand">CyberSentinel <span>AI</span></div>
-    <div>
-      <a href="auth.html" class="btn-outline" style="margin-right: 0.5rem;">Login</a>
-      <a href="auth.html?tab=register" class="btn">Register</a>
-    </div>
-  </nav>
+  <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
 
-  <section class="hero">
-    <span class="hero-tag">LOCAL DEFENSIVE CYBERSECURITY DETECTION PLATFORM</span>
-    <h1>Detect Phishing, AI-Generated Images, Suspicious URLs &amp; Email Threats</h1>
-    <p>
-      CyberSentinel AI is a locally hosted cybersecurity analysis application powered by trained
-      machine-learning and deep-learning models, persistent SQLite scan history, and an interactive
-      Knowledge Graph — operating offline after initial setup.
-    </p>
-    <div class="hero-actions">
-      <a href="auth.html" class="btn">Sign In to Console</a>
-      <a href="auth.html?tab=register" class="btn-outline">Create Account</a>
-    </div>
-  </section>
+  <div class="app-shell">
+    <!-- ChatGPT-Inspired Warm Cream Collapsible Sidebar -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-top">
+        <a href="index.html" class="brand-lockup">
+          <img src="assets/icons/cybersentinel-logo.jpg" alt="CyberSentinel AI logo" class="brand-logo" />
+          <span class="brand-name">CyberSentinel <span>AI</span></span>
+        </a>
+        <button type="button" id="sidebar-collapse-btn" class="sidebar-icon-btn" title="Collapse sidebar" aria-label="Collapse sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
+      </div>
 
-  <section class="features-grid">
-    <div class="card">
-      <h3>1. Phishing Detection</h3>
-      <p style="color:var(--muted); font-size:0.9rem;">
-        Analyzes suspicious messages and texts using TF-IDF feature extraction and supervised machine
-        learning alongside urgency, credential-request, and link indicators.
-      </p>
-    </div>
-    <div class="card">
-      <h3>2. Deepfake Detection (Images)</h3>
-      <p style="color:var(--muted); font-size:0.9rem;">
-        Classifies uploaded JPG, JPEG, and PNG images as likely real photographs or AI-generated
-        images using a pre-trained deep-learning model, genuine EXIF/ICC/XMP metadata, and supporting
-        image forensics.
-      </p>
-    </div>
-    <div class="card">
-      <h3>3. URL Scanner</h3>
-      <p style="color:var(--muted); font-size:0.9rem;">
-        Performs defensive static lexical and structural URL analysis with machine learning without
-        ever opening, visiting, or crawling submitted links.
-      </p>
-    </div>
-    <div class="card">
-      <h3>4. Email Analyzer</h3>
-      <p style="color:var(--muted); font-size:0.9rem;">
-        Inspects pasted email headers, message content, or uploaded .eml files for sender anomalies,
-        reported SPF/DKIM/DMARC headers, risky attachments, embedded links, and phishing cues.
-      </p>
-    </div>
-  </section>
+      <nav class="sidebar-nav">
+        <a href="index.html" class="nav-btn active">
+          <span class="nav-btn-left">
+            <svg viewBox="0 0 24 24"><path d="M3 9.5 12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+            Overview
+          </span>
+        </a>
 
-  <section class="features-grid" style="padding-top: 0;">
-    <div class="card">
-      <h3>Persistent Scan History</h3>
-      <p style="color:var(--muted); font-size:0.9rem;">
-        Every scan, uploaded file, extracted feature set, and full analysis report is stored locally
-        in SQLite so previous reports can be searched, reopened, downloaded, or deleted at any time.
-      </p>
-    </div>
-    <div class="card">
-      <h3>Interactive Knowledge Graph</h3>
-      <p style="color:var(--muted); font-size:0.9rem;">
-        Visualizes actual relationships stored in SQLite across scan records, detection modules,
-        input types, risk classifications, shared indicators, and generated analysis reports.
-      </p>
-    </div>
-  </section>
+        <button type="button" id="nav-dashboard-toggle" class="nav-btn" aria-expanded="false">
+          <span class="nav-btn-left">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            Dashboard
+          </span>
+          <svg class="submenu-chevron" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
 
-  <footer class="landing-footer">
-    CyberSentinel AI &mdash; Defensive Cybersecurity Detection &amp; Awareness (Local SQLite Storage &bull; Offline Model Execution)
-  </footer>
+        <div id="nav-dashboard-submenu" class="nav-submenu">
+          <a href="app.html?view=dashboard" class="nav-sub-btn">Security Overview</a>
+          <a href="app.html?view=phishing" class="nav-sub-btn">Phishing Detection</a>
+          <a href="app.html?view=deepfake" class="nav-sub-btn">Deepfake Detection</a>
+          <a href="app.html?view=url" class="nav-sub-btn">URL Scanner</a>
+          <a href="app.html?view=email" class="nav-sub-btn">Email Analyzer</a>
+          <a href="app.html?view=graph" class="nav-sub-btn">Knowledge Graph</a>
+        </div>
+
+        <a href="app.html?view=history" class="nav-btn">
+          <span class="nav-btn-left">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+            Scan History
+          </span>
+        </a>
+
+        <a href="app.html?view=settings" class="nav-btn">
+          <span class="nav-btn-left">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            Settings
+          </span>
+        </a>
+      </nav>
+
+      <!-- Recent Activity (Independently Scrollable) -->
+      <div class="sidebar-activity-wrap">
+        <div class="sidebar-activity-header">
+          <span class="sidebar-section-label">Recent Activity</span>
+          <a href="app.html?view=history" style="font-size:0.74rem;">View All</a>
+        </div>
+        <div id="sidebar-activity-list" class="sidebar-activity-list">
+          <div class="sidebar-activity-empty">Sign in to view your recent scan activity.</div>
+        </div>
+      </div>
+
+      <!-- Fixed Bottom-Left Profile Button / Guest Sign In -->
+      <div class="sidebar-footer">
+        <div id="account-menu" class="account-menu" role="menu">
+          <a href="app.html?view=profile" class="account-menu-item" role="menuitem">My Profile</a>
+          <a href="app.html?view=plans" class="account-menu-item" role="menuitem">Manage Plan</a>
+          <a href="app.html?view=settings" class="account-menu-item" role="menuitem">Settings</a>
+          <hr class="account-menu-divider" />
+          <button type="button" id="home-signout-btn" class="account-menu-item danger" role="menuitem">Sign Out</button>
+        </div>
+
+        <button type="button" id="profile-menu-trigger" class="profile-trigger" aria-expanded="false" style="display:none;">
+          <span class="profile-trigger-left">
+            <span class="avatar-circle" id="sidebar-avatar">CS</span>
+            <span class="profile-trigger-info">
+              <span class="profile-trigger-name" id="sidebar-user-name">User</span>
+              <span class="profile-trigger-plan" id="sidebar-user-plan">Free Plan</span>
+            </span>
+          </span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="6 15 12 9 18 15"/></svg>
+        </button>
+
+        <div id="sidebar-guest-auth" style="display:flex; gap:0.5rem;">
+          <a href="auth.html" class="btn btn-sm" style="flex:1;">Sign In</a>
+          <a href="auth.html?tab=register" class="btn-outline btn-sm" style="flex:1;">Register</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Editorial Content Area -->
+    <div class="workspace">
+      <header id="editorial-topbar" class="editorial-topbar">
+        <div style="display:flex; align-items:center; gap:0.75rem;">
+          <button type="button" id="sidebar-open-btn" class="sidebar-icon-btn" title="Toggle navigation sidebar" aria-label="Toggle navigation sidebar">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <a href="#top" class="brand-lockup">
+            <img src="assets/icons/cybersentinel-logo.jpg" alt="CyberSentinel AI logo" class="brand-logo" />
+            <span class="brand-name">CyberSentinel <span>AI</span></span>
+          </a>
+        </div>
+
+        <nav class="topbar-nav-links" aria-label="Section links">
+          <a href="#what-is">Introduction</a>
+          <a href="#features">Detection Modules</a>
+          <a href="#security-overview">Security Overview</a>
+          <a href="#about">About</a>
+        </nav>
+
+        <div style="display:flex; align-items:center; gap:0.65rem;">
+          <a href="auth.html" id="topbar-auth-link" class="btn-outline btn-sm">Sign In</a>
+          <a href="app.html" class="btn btn-sm">Open Dashboard</a>
+        </div>
+      </header>
+
+      <main id="top">
+        <!-- SECTION 4: FIRST SCREEN — EDITORIAL HERO INTRODUCTION -->
+        <section class="editorial-section" style="padding-top:0; padding-bottom:0;">
+          <div class="editorial-container">
+            <div class="hero-grid">
+              <div class="hero-copy reveal">
+                <span class="eyebrow">DIGITAL TRUST &amp; SAFETY</span>
+                <h1>A Smarter Approach to Digital Security.</h1>
+                <p>
+                  CyberSentinel AI is a unified digital security platform designed to help individuals
+                  identify suspicious messages, AI-generated images, potentially harmful URLs and
+                  fraudulent emails through intelligent detection and analysis.
+                </p>
+                <div class="hero-actions">
+                  <a href="#features" class="btn">Explore Features</a>
+                  <a href="app.html" class="btn-outline">Open Dashboard</a>
+                </div>
+              </div>
+
+              <div class="reveal reveal-right reveal-delay-1">
+                <div class="media-frame hero-frame" data-asset-src="assets/images/cybersentinel-hero.jpg" data-asset-alt="CyberSentinel AI platform hero visual">
+                  <div class="media-placeholder">
+                    <span class="ph-tag">Original Hero Image Slot</span>
+                    <div class="ph-title">CyberSentinel AI Hero Visual</div>
+                    <p class="ph-desc">
+                      Place your original CyberSentinel AI image at the path below to display it automatically here.
+                    </p>
+                    <code>assets/images/cybersentinel-hero.jpg</code>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 5: WHAT IS CYBERSENTINEL AI? & WHY CYBERSENTINEL AI? -->
+        <section id="what-is" class="editorial-section alt-bg">
+          <div class="editorial-container">
+            <div class="editorial-split">
+              <div class="split-copy reveal reveal-left">
+                <span class="eyebrow">Platform Purpose</span>
+                <h2>What is CyberSentinel AI?</h2>
+                <p>
+                  CyberSentinel AI is a unified cybersecurity detection platform that helps users examine
+                  suspicious digital content before interacting with it. It combines machine learning,
+                  deep learning and digital analysis techniques to identify potential security risks
+                  through a simple and accessible interface.
+                </p>
+              </div>
+              <div class="split-copy reveal reveal-right reveal-delay-1" style="border-left:1px solid var(--border); padding-left:clamp(1.25rem, 3vw, 2.5rem);">
+                <span class="eyebrow">Motivation</span>
+                <h3>Why CyberSentinel AI?</h3>
+                <p>
+                  Digital fraud, phishing messages, misleading images, suspicious websites and fraudulent
+                  emails are becoming increasingly difficult to identify manually.
+                </p>
+                <p style="margin-bottom:0;">
+                  CyberSentinel AI provides a centralized platform where users can analyze these digital
+                  threats, understand the detected indicators and review their previous analysis reports.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 6: FEATURES SECTION — FOUR INDIVIDUAL ALTERNATING EDITORIAL SECTIONS -->
+        <section id="features" class="editorial-section">
+          <div class="editorial-container">
+            <div class="reveal" style="max-width:680px; margin-bottom:clamp(2.5rem, 5vw, 4rem);">
+              <span class="eyebrow">Core Capabilities</span>
+              <h2 style="margin-bottom:0.85rem;">Intelligent Detection. Simplified.</h2>
+              <p>
+                Four essential tools designed to help you make informed decisions in an increasingly
+                complex digital environment.
+              </p>
+            </div>
+
+            <!-- FEATURE 01: PHISHING DETECTION (Image Left, Text Right) -->
+            <article class="editorial-split reveal" id="feature-phishing">
+              <div class="split-media">
+                <div class="media-frame" data-asset-src="assets/images/phishing-detection.jpg" data-asset-alt="Phishing awareness and message inspection illustration">
+                  <div class="media-placeholder">
+                    <span class="ph-tag">Feature 01 Image Slot</span>
+                    <div class="ph-title">Phishing Awareness Visual</div>
+                    <p class="ph-desc">Add a licensed or original phishing awareness image at:</p>
+                    <code>assets/images/phishing-detection.jpg</code>
+                  </div>
+                </div>
+              </div>
+              <div class="split-copy">
+                <span class="feature-index">Feature 01 &mdash; Phishing Detection</span>
+                <h3>Recognize Deceptive Messages.</h3>
+                <p>
+                  Phishing Detection analyzes suspicious messages and identifies common indicators of
+                  fraudulent communication, including urgency, misleading requests, suspicious links and
+                  attempts to obtain sensitive information.
+                </p>
+                <p style="font-size:0.87rem;">
+                  Powered by TF-IDF feature extraction and a locally trained supervised machine-learning
+                  classifier running offline on CPU.
+                </p>
+                <a href="app.html?view=phishing" class="btn">Explore Phishing Detection</a>
+              </div>
+            </article>
+
+            <!-- Feature 01 Educational Video Slot (Accessible Local MP4 or Clear Placeholder) -->
+            <div class="video-block reveal" id="phishing-video-block" data-video-src="assets/videos/phishing-awareness.mp4">
+              <div class="video-placeholder">
+                <span class="eyebrow" style="margin-bottom:0.4rem;">Educational Video Walkthrough (Pending Asset)</span>
+                <h3 style="font-size:1.25rem; margin-bottom:0.4rem;">How Phishing Detection Works</h3>
+                <p style="font-size:0.86rem;">
+                  Place a locally stored MP4 video at <code>assets/videos/phishing-awareness.mp4</code> to enable accessible playback with native controls (no autoplay with sound). Recommended walkthrough topics:
+                </p>
+                <ol>
+                  <li>What phishing is and how deceptive messages imitate trusted senders.</li>
+                  <li>How suspicious messages are submitted into CyberSentinel AI.</li>
+                  <li>How TF-IDF extraction and the machine-learning model inspect indicators.</li>
+                  <li>How the user receives a risk score, explanation, and saved report.</li>
+                </ol>
+              </div>
+            </div>
+
+            <hr class="feature-divider" />
+
+            <!-- FEATURE 02: DEEPFAKE DETECTION (Text Left, Image Right) -->
+            <article class="editorial-split reverse reveal" id="feature-deepfake">
+              <div class="split-media">
+                <div class="media-frame" data-asset-src="assets/images/deepfake-detection.jpg" data-asset-alt="Image authenticity and forensic analysis visual">
+                  <div class="media-placeholder">
+                    <span class="ph-tag">Feature 02 Image Slot</span>
+                    <div class="ph-title">Image Authenticity Visual</div>
+                    <p class="ph-desc">Add a licensed or original image authenticity visual at:</p>
+                    <code>assets/images/deepfake-detection.jpg</code>
+                  </div>
+                </div>
+              </div>
+              <div class="split-copy">
+                <span class="feature-index">Feature 02 &mdash; Deepfake Detection</span>
+                <h3>Look Beyond the Image.</h3>
+                <p>
+                  Deepfake Detection examines uploaded images using a trained image classification model
+                  and supporting forensic techniques to identify whether an image is likely authentic or
+                  AI-generated.
+                </p>
+                <p style="font-size:0.85rem;">
+                  <strong>Current Scope:</strong> Supports JPG, JPEG, and PNG still photographs up to 5 MB,
+                  paired with EXIF/ICC/XMP metadata extraction and supporting forensic observations. This
+                  implementation does not claim video or audio deepfake detection.
+                </p>
+                <a href="app.html?view=deepfake" class="btn">Explore Deepfake Detection</a>
+              </div>
+            </article>
+
+            <hr class="feature-divider" />
+
+            <!-- FEATURE 03: URL SCANNER (Image Left, Text Right) -->
+            <article class="editorial-split reveal" id="feature-url">
+              <div class="split-media">
+                <div class="media-frame" data-asset-src="assets/images/url-scanner.jpg" data-asset-alt="Static URL structure and link analysis visual">
+                  <div class="media-placeholder">
+                    <span class="ph-tag">Feature 03 Image Slot</span>
+                    <div class="ph-title">URL Analysis Visual</div>
+                    <p class="ph-desc">Add a licensed or original URL analysis visual at:</p>
+                    <code>assets/images/url-scanner.jpg</code>
+                  </div>
+                </div>
+              </div>
+              <div class="split-copy">
+                <span class="feature-index">Feature 03 &mdash; URL Scanner</span>
+                <h3>Think Before You Click.</h3>
+                <p>
+                  The URL Scanner examines website links and identifies potentially suspicious
+                  characteristics, helping users recognize possible phishing websites and misleading URLs
+                  before visiting them.
+                </p>
+                <p style="font-size:0.85rem;">
+                  Operates strictly as a static lexical and machine-learning analysis tool — CyberSentinel AI
+                  never visits, opens, or downloads content from submitted websites.
+                </p>
+                <a href="app.html?view=url" class="btn">Explore URL Scanner</a>
+              </div>
+            </article>
+
+            <hr class="feature-divider" />
+
+            <!-- FEATURE 04: EMAIL ANALYZER (Text Left, Image Right) -->
+            <article class="editorial-split reverse reveal" id="feature-email">
+              <div class="split-media">
+                <div class="media-frame" data-asset-src="assets/images/email-analyzer.jpg" data-asset-alt="Email header and inbox security analysis visual">
+                  <div class="media-placeholder">
+                    <span class="ph-tag">Feature 04 Image Slot</span>
+                    <div class="ph-title">Email Security Visual</div>
+                    <p class="ph-desc">Add a licensed or original email security visual at:</p>
+                    <code>assets/images/email-analyzer.jpg</code>
+                  </div>
+                </div>
+              </div>
+              <div class="split-copy">
+                <span class="feature-index">Feature 04 &mdash; Email Analyzer</span>
+                <h3>Understand What Reaches Your Inbox.</h3>
+                <p>
+                  The Email Analyzer examines email content, sender information, available authentication
+                  headers and embedded links to identify indicators of potentially fraudulent communication.
+                </p>
+                <p style="font-size:0.85rem;">
+                  Supports pasted headers/content and <code>.eml</code> file uploads safely offline without
+                  executing attachments or rendering active HTML.
+                </p>
+                <a href="app.html?view=email" class="btn">Explore Email Analyzer</a>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- SECTION 7: EDITORIAL HIGHLIGHT SECTION -->
+        <section class="editorial-section highlight-dark">
+          <div class="editorial-container">
+            <div class="highlight-band reveal">
+              <span class="eyebrow">Clarity Over Complexity</span>
+              <h2>Digital Awareness Begins with Understanding.</h2>
+              <p>
+                CyberSentinel AI brings four essential detection capabilities into one accessible platform.
+                By combining intelligent analysis with understandable reports, it helps users recognize
+                potential digital risks and make more informed decisions.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 8: SECURITY OVERVIEW SECTION (REAL SQLITE DATA OR SIGN-IN INVITATION) -->
+        <section id="security-overview" class="editorial-section">
+          <div class="editorial-container">
+            <div class="reveal" style="display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:1rem; margin-bottom:2rem;">
+              <div>
+                <span class="eyebrow">Live Workspace Summary</span>
+                <h2 style="margin-bottom:0.45rem;">Your Security Overview</h2>
+                <p>Analyze suspicious digital content and review your recent detection activity.</p>
+              </div>
+              <a href="app.html" class="btn">View Full Dashboard</a>
+            </div>
+
+            <div id="home-overview-body" class="reveal">
+              <div class="empty-state">Checking account status...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECTION 20: ABOUT CYBERSENTINEL AI -->
+        <section id="about" class="editorial-section alt-bg">
+          <div class="editorial-container">
+            <div class="editorial-split">
+              <div class="split-copy reveal reveal-left">
+                <span class="eyebrow">Academic Project</span>
+                <h2>About CyberSentinel AI</h2>
+                <p>
+                  CyberSentinel AI was developed as a university final-year project with the objective of
+                  making digital security analysis more accessible, understandable and centralized.
+                </p>
+                <p>
+                  Motivated by the growing prevalence of social engineering, synthetic media, malicious
+                  links, and deceptive emails, the platform unites four defensive detection modules —
+                  Phishing Detection, Deepfake Detection, URL Scanner, and Email Analyzer — with persistent
+                  local SQLite storage and an interactive Knowledge Graph.
+                </p>
+                <p>
+                  The project emphasizes digital trust, user privacy, and responsible defensive
+                  cybersecurity. All detection runs locally on CPU without external paid APIs or offensive
+                  operations.
+                </p>
+              </div>
+
+              <div class="reveal reveal-right reveal-delay-1">
+                <div class="media-frame" style="margin-bottom:1.5rem;" data-asset-src="assets/images/about-cybersentinel.jpg" data-asset-alt="About CyberSentinel AI academic project visual">
+                  <div class="media-placeholder">
+                    <span class="ph-tag">About Section Image Slot</span>
+                    <div class="ph-title">About CyberSentinel AI</div>
+                    <p class="ph-desc">Add an optional original project image at:</p>
+                    <code>assets/images/about-cybersentinel.jpg</code>
+                  </div>
+                </div>
+
+                <div class="card" style="margin-bottom:0;">
+                  <h4 style="margin-top:0;">Project Information</h4>
+                  <table class="kv-table">
+                    <tbody>
+                      <tr><td>Project Name</td><td>CyberSentinel AI</td></tr>
+                      <tr><td>Project Type</td><td>Final-year university project</td></tr>
+                      <tr><td>Category</td><td>Cybersecurity and Artificial Intelligence</td></tr>
+                      <tr><td>Development Year</td><td>2026</td></tr>
+                      <tr><td>Institution</td><td>Brainware University</td></tr>
+                      <tr><td>Development Team</td><td>Final-Year BCA Project Team (update in <code>index.html</code>)</td></tr>
+                      <tr><td>Project Status</td><td>Academic project</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- SECTION 21: SOPHISTICATED EDITORIAL FOOTER -->
+      <footer class="site-footer">
+        <div class="editorial-container">
+          <div class="footer-grid">
+            <div class="footer-col">
+              <h4>CyberSentinel AI</h4>
+              <ul>
+                <li><a href="#about">About the project</a></li>
+                <li><a href="#what-is">Our objective</a></li>
+                <li><a href="#top">Digital trust and safety</a></li>
+              </ul>
+            </div>
+
+            <div class="footer-col">
+              <h4>Detection Tools</h4>
+              <ul>
+                <li><a href="app.html?view=phishing">Phishing Detection</a></li>
+                <li><a href="app.html?view=deepfake">Deepfake Detection</a></li>
+                <li><a href="app.html?view=url">URL Scanner</a></li>
+                <li><a href="app.html?view=email">Email Analyzer</a></li>
+              </ul>
+            </div>
+
+            <div class="footer-col">
+              <h4>Account</h4>
+              <ul>
+                <li><a href="app.html?view=profile">My Profile</a></li>
+                <li><a href="app.html?view=plans">Subscription Plans</a></li>
+                <li><a href="app.html?view=history">Scan History</a></li>
+                <li><a href="app.html?view=settings">Settings</a></li>
+              </ul>
+            </div>
+
+            <div class="footer-col">
+              <h4>Information</h4>
+              <ul>
+                <li><button type="button" data-legal-modal="privacy">Privacy Policy</button></li>
+                <li><button type="button" data-legal-modal="terms">Terms of Use</button></li>
+                <li><a href="#about">Project Information</a></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="footer-bottom">
+            <div><strong>CyberSentinel AI &mdash; Final-Year Academic Project (2026)</strong> &bull; Brainware University</div>
+            <p style="font-size:0.8rem; max-width:780px;">
+              CyberSentinel AI provides automated detection and risk assessment for educational and
+              defensive purposes. Detection results are not guarantees of authenticity or safety.
+            </p>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Legal / Informational Modal (Functional Footer Links) -->
+  <div id="legal-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="legal-modal-title">
+    <div class="modal-box" style="max-width:620px;">
+      <div class="modal-header">
+        <h3 id="legal-modal-title" style="margin:0;">Information</h3>
+        <button type="button" id="close-legal-modal" class="btn-outline btn-sm">Close</button>
+      </div>
+      <div id="legal-modal-body" style="font-size:0.9rem;"></div>
+    </div>
+  </div>
+
+  <script src="js/api.js"></script>
+  <script src="js/sidebar.js"></script>
+  <script>
+    // Automatically swap local images into placeholders when files exist in assets/images/
+    function hydrateLocalMediaSlots() {
+      document.querySelectorAll("[data-asset-src]").forEach((frame) => {
+        const src = frame.dataset.assetSrc;
+        const alt = frame.dataset.assetAlt || "CyberSentinel AI image";
+        const probe = new Image();
+        probe.onload = () => {
+          frame.innerHTML = "";
+          probe.alt = alt;
+          frame.appendChild(probe);
+        };
+        probe.src = src;
+      });
+
+      const videoBlock = document.getElementById("phishing-video-block");
+      if (videoBlock && videoBlock.dataset.videoSrc) {
+        fetch(videoBlock.dataset.videoSrc, { method: "HEAD" })
+          .then((res) => {
+            if (!res.ok) return;
+            videoBlock.innerHTML = `
+              <span class="eyebrow" style="margin-bottom:0.5rem;">Educational Video Walkthrough</span>
+              <video controls preload="metadata" aria-label="How CyberSentinel AI Phishing Detection Works">
+                <source src="${escapeHtml(videoBlock.dataset.videoSrc)}" type="video/mp4" />
+                Your browser does not support HTML5 video playback.
+              </video>
+            `;
+          })
+          .catch(() => {});
+      }
+    }
+
+    window.loadHomeOverview = async function () {
+      const container = document.getElementById("home-overview-body");
+      const profileTrigger = document.getElementById("profile-menu-trigger");
+      const guestAuth = document.getElementById("sidebar-guest-auth");
+      const topAuthLink = document.getElementById("topbar-auth-link");
+
+      if (!CyberAPI.getToken()) {
+        if (profileTrigger) profileTrigger.style.display = "none";
+        if (guestAuth) guestAuth.style.display = "flex";
+        if (topAuthLink) {
+          topAuthLink.textContent = "Sign In";
+          topAuthLink.href = "auth.html";
+        }
+        container.innerHTML = `
+          <div class="card cream" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1.25rem;">
+            <div style="max-width:560px;">
+              <h3>Sign in to view your Security Overview</h3>
+              <p style="font-size:0.9rem;">
+                Your scan statistics, saved reports, uploaded files, and Knowledge Graph are stored
+                privately per account in local SQLite storage.
+              </p>
+            </div>
+            <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+              <a href="auth.html" class="btn">Sign In</a>
+              <a href="auth.html?tab=register" class="btn-outline">Create Account</a>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const me = await CyberAPI.getMe();
+      if (!me || me.error || !me.user) {
+        CyberAPI.clearSession();
+        return window.loadHomeOverview();
+      }
+
+      if (profileTrigger) profileTrigger.style.display = "flex";
+      if (guestAuth) guestAuth.style.display = "none";
+      if (topAuthLink) {
+        topAuthLink.textContent = "My Profile";
+        topAuthLink.href = "app.html?view=profile";
+      }
+
+      await window.refreshSidebarUser(me.user);
+      window.loadRecentActivity();
+
+      const dash = await CyberAPI.getDashboard();
+      if (!dash || dash.error) {
+        container.innerHTML = `<div class="error-banner">${escapeHtml(dash?.error || "Could not load overview.")}</div>`;
+        return;
+      }
+
+      const k = dash.kpis || {};
+      const recent = (dash.recent_scans || []).slice(0, 5);
+
+      const recentHtml = recent.length
+        ? `
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-header">
+              <h3 style="margin:0;">Recent Detection Activity</h3>
+              <a href="app.html?view=history" class="btn-outline btn-sm">View All History</a>
+            </div>
+            <div style="overflow-x:auto;">
+              <table>
+                <thead>
+                  <tr><th>Scan</th><th>Module</th><th>Date &amp; Time</th><th>Verdict</th><th>Risk Level</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  ${recent
+                    .map(
+                      (s) => `
+                    <tr>
+                      <td>${escapeHtml(s.activity_title || "Scan #" + s.scan_id)}</td>
+                      <td><span class="tag tag-module">${escapeHtml(formatModuleName(s.module_type))}</span></td>
+                      <td style="white-space:nowrap;">${escapeHtml(formatDateTime(s.scan_date))}</td>
+                      <td>${escapeHtml(s.verdict)}</td>
+                      <td><span class="tag ${riskBadgeClass(s.risk_level)}">${escapeHtml(s.risk_level)}</span></td>
+                      <td><a href="app.html?scan=${Number(s.scan_id)}" class="btn-outline btn-sm">Open Report</a></td>
+                    </tr>`
+                    )
+                    .join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `
+        : `<div class="empty-state">No completed scans yet. Open any detection module to run your first analysis.</div>`;
+
+      container.innerHTML = `
+        <div class="grid-5">
+          <div class="kpi-card"><div class="kpi-title">Total Completed</div><div class="kpi-val">${k.total_completed_scans ?? 0}</div></div>
+          <div class="kpi-card"><div class="kpi-title">Low Detected Risk</div><div class="kpi-val low">${k.low_risk_scans ?? 0}</div></div>
+          <div class="kpi-card"><div class="kpi-title">Suspicious</div><div class="kpi-val suspicious">${k.suspicious_scans ?? 0}</div></div>
+          <div class="kpi-card"><div class="kpi-title">High Risk</div><div class="kpi-val high">${k.high_risk_scans ?? 0}</div></div>
+          <div class="kpi-card"><div class="kpi-title">Uncertain</div><div class="kpi-val uncertain">${k.uncertain_scans ?? 0}</div></div>
+        </div>
+        ${recentHtml}
+      `;
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+      window.initSidebarShell();
+      window.initEditorialReveals();
+      hydrateLocalMediaSlots();
+      window.loadHomeOverview();
+
+      const signOutBtn = document.getElementById("home-signout-btn");
+      if (signOutBtn) {
+        signOutBtn.addEventListener("click", () => {
+          CyberAPI.clearSession();
+          window.location.reload();
+        });
+      }
+
+      // Functional Legal Info Modal for Privacy Policy & Terms of Use
+      const legalModal = document.getElementById("legal-modal");
+      const legalTitle = document.getElementById("legal-modal-title");
+      const legalBody = document.getElementById("legal-modal-body");
+      const closeLegal = document.getElementById("close-legal-modal");
+
+      const legalTexts = {
+        privacy: {
+          title: "Privacy Policy (Local Academic Deployment)",
+          html: `
+            <p style="margin-bottom:0.75rem;">CyberSentinel AI operates locally on your machine using a SQLite database (<code>backend/data/cybersentinel.db</code>). No submitted messages, URLs, emails, or images are sent to external paid APIs or cloud services during analysis.</p>
+            <p style="margin-bottom:0.75rem;">Passwords are stored as salted Argon2 hashes. Uploaded images for Deepfake Detection have GPS EXIF coordinates excluded from ordinary analysis reports.</p>
+            <p><strong>Important Notice:</strong> Local SQLite storage is not encrypted at rest by default, and previously created backup files inside <code>backups/</code> may retain records deleted after the backup was created. You may delete individual scans or clear all scan history from Settings at any time.</p>
+          `,
+        },
+        terms: {
+          title: "Terms of Use (Academic & Defensive Purpose)",
+          html: `
+            <p style="margin-bottom:0.75rem;">CyberSentinel AI is a final-year academic project developed strictly for defensive cybersecurity awareness and analysis.</p>
+            <p style="margin-bottom:0.75rem;">Automated detection models provide probabilistic risk indicators rather than absolute proof. Users should never rely on automated scores alone as a guarantee of authenticity or safety.</p>
+            <p>Subscription plans and student trial workflows included in the interface are local academic demonstrations only; no real billing, payment collection, or commercial service agreements apply.</p>
+          `,
+        },
+      };
+
+      document.querySelectorAll("[data-legal-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const item = legalTexts[btn.dataset.legalModal];
+          if (!item) return;
+          legalTitle.textContent = item.title;
+          legalBody.innerHTML = item.html;
+          legalModal.classList.remove("hidden");
+        });
+      });
+
+      if (closeLegal) closeLegal.addEventListener("click", () => legalModal.classList.add("hidden"));
+      if (legalModal) {
+        legalModal.addEventListener("click", (e) => {
+          if (e.target === legalModal) legalModal.classList.add("hidden");
+        });
+      }
+    });
+  </script>
 </body>
 </html>

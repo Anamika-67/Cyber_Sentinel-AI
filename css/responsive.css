@@ -1,98 +1,94 @@
-/* Responsive layout adjustments */
-@media (max-width: 900px) {
-  .app-shell {
-    flex-direction: column;
+/* =========================================================================
+   CyberSentinel AI — Responsive Adjustments (Desktop, Tablet, Mobile)
+   Prevents horizontal overflow and ensures smooth responsive layouts.
+   ========================================================================= */
+
+@media (max-width: 1024px) {
+  .workspace {
+    margin-left: 0;
   }
 
   .sidebar {
-    width: 100%;
-    max-height: 260px;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
+    transform: translateX(-100%);
   }
 
-  .topbar {
-    padding: 0.85rem 1rem;
+  body.sidebar-mobile-open .sidebar {
+    transform: translateX(0);
   }
 
-  .content-area {
-    padding: 1rem;
-  }
-
-  .grid-2 {
+  .hero-grid,
+  .editorial-split {
     grid-template-columns: 1fr;
+    gap: 2.25rem;
+  }
+
+  .editorial-split.reverse .split-media {
+    order: 0;
+  }
+
+  .editorial-split.reverse .split-copy {
+    order: 0;
+  }
+
+  .grid-3 {
+    grid-template-columns: 1fr;
+  }
+
+  .footer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 600px) {
-  .landing-nav {
-    align-items: flex-start;
-    gap: 1rem;
-    flex-direction: column;
-    padding: 1rem;
+@media (max-width: 768px) {
+  .topbar-nav-links {
+    display: none;
   }
 
-  .landing-nav > div {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  .app-topbar {
+    padding: 0 1rem;
   }
 
-  .hero {
-    padding: 3rem 1rem 2rem;
-  }
-
-  .hero h1 {
-    font-size: 2rem;
-  }
-
-  .hero p {
-    font-size: 1rem;
-  }
-
-  .features-grid {
-    grid-template-columns: 1fr;
-    padding: 1rem;
-  }
-
-  .auth-card {
-    padding: 1.25rem;
-  }
-
-  .topbar {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 0.75rem;
-  }
-
-  .topbar-right {
-    width: 100%;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-  }
-
-  .grid-4 {
-    grid-template-columns: 1fr;
+  .content-area {
+    padding: 1.25rem 1rem 2.5rem;
   }
 
   .grid-2 {
     grid-template-columns: 1fr;
   }
 
-  .card {
-    padding: 1rem;
-    overflow-x: auto;
+  .grid-5 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  table {
-    min-width: 560px;
+  .card {
+    padding: 1.15rem;
   }
 
   #cy-container {
-    height: 360px;
+    height: 380px;
+  }
+}
+
+@media (max-width: 520px) {
+  .grid-5 {
+    grid-template-columns: 1fr;
   }
 
-  .chat-box {
-    height: 300px;
+  .footer-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero-actions .btn,
+  .hero-actions .btn-outline {
+    width: 100%;
+  }
+
+  .modal-box {
+    padding: 1.15rem;
   }
 }

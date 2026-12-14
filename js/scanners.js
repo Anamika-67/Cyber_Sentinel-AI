@@ -22,13 +22,19 @@ function buildDetailedReportHtml(res, options = {}) {
   const modelScoreText = res.model_score !== null && res.model_score !== undefined ? Number(res.model_score).toFixed(4) : "Unavailable";
   const durationText = res.analysis_duration !== null && res.analysis_duration !== undefined ? `${res.analysis_duration} s` : "Unavailable";
 
-  let html = `
+  let html = "";
+
+  if (!options.isModal && res.scan_id && res.analysis_status === "completed") {
+    html += `<div class="success-banner">Analysis report saved to local SQLite history (Scan #${escapeHtml(res.scan_id)}).</div>`;
+  }
+
+  html += `
     <div class="result-header">
       <div>
-        <strong style="font-size:1rem;">${escapeHtml(res.verdict || "Unavailable")}</strong>
+        <strong style="font-size:1.05rem; color:var(--text-primary);">${escapeHtml(res.verdict || "Unavailable")}</strong>
         <span class="tag ${badgeCls}" style="margin-left:0.5rem;">${escapeHtml(res.risk_level || "Unavailable")}</span>
       </div>
-      <div style="font-size:0.82rem; color:var(--muted);">
+      <div style="font-size:0.82rem; color:var(--text-secondary);">
         Scan #${escapeHtml(res.scan_id || "-")} &bull; ${escapeHtml(formatDateTime(res.scan_date))}
       </div>
     </div>
@@ -42,7 +48,7 @@ function buildDetailedReportHtml(res, options = {}) {
   `;
 
   if (report.explanation) {
-    html += `<p style="font-size:0.9rem; margin-bottom:0.85rem;">${escapeHtml(report.explanation)}</p>`;
+    html += `<p style="font-size:0.92rem; color:var(--text-primary); margin-bottom:0.85rem;">${escapeHtml(report.explanation)}</p>`;
   }
 
   if (report.scope_notice) {
@@ -50,10 +56,9 @@ function buildDetailedReportHtml(res, options = {}) {
   }
 
   if (indicators.length > 0) {
-    html += `<h4>Detected Indicators</h4><ul>${indicators.map(i => `<li>${escapeHtml(i)}</li>`).join("")}</ul>`;
+    html += `<h4>Supporting Evidence &amp; Detected Indicators</h4><ul>${indicators.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul>`;
   }
 
-  // Module-specific detailed sections
   if (res.module_type === "deepfake") {
     const forensics = report.forensic_observations || features.forensic_observations || {};
     const fileHash = res.file_hash || report.file_hash || forensics.sha256 || "Unavailable";
@@ -130,7 +135,7 @@ function buildDetailedReportHtml(res, options = {}) {
             : (jpegObs.note || "Unavailable"),
         })}
       </tbody></table>
-      <p style="font-size:0.8rem; color:var(--muted); margin-top:0.5rem;">${escapeHtml(forensics.forensic_disclaimer || "Forensic observations support review and are not standalone proof.")}</p>
+      <p style="font-size:0.8rem; margin-top:0.5rem;">${escapeHtml(forensics.forensic_disclaimer || "Forensic observations support review and are not standalone proof.")}</p>
     `;
   } else if (res.module_type === "url") {
     html += `
@@ -185,38 +190,48 @@ function buildDetailedReportHtml(res, options = {}) {
     if (urls.length > 0) {
       html += `
         <h4>Embedded URL Analysis (${urls.length})</h4>
-        <table>
-          <thead><tr><th>URL</th><th>Verdict</th><th>Risk Score</th><th>Model Score</th></tr></thead>
-          <tbody>
-            ${urls.map(u => `
-              <tr>
-                <td style="word-break:break-all;"><code>${escapeHtml(u.url)}</code></td>
-                <td><span class="tag ${riskBadgeClass(u.risk_level)}">${escapeHtml(u.verdict)}</span></td>
-                <td>${u.risk_score !== null && u.risk_score !== undefined ? escapeHtml(u.risk_score) + "/100" : "N/A"}</td>
-                <td>${u.model_score !== null && u.model_score !== undefined ? escapeHtml(Number(u.model_score).toFixed(4)) : "N/A"}</td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>URL</th><th>Verdict</th><th>Risk Score</th><th>Model Score</th></tr></thead>
+            <tbody>
+              ${urls
+                .map(
+                  (u) => `
+                <tr>
+                  <td style="word-break:break-all;"><code>${escapeHtml(u.url)}</code></td>
+                  <td><span class="tag ${riskBadgeClass(u.risk_level)}">${escapeHtml(u.verdict)}</span></td>
+                  <td>${u.risk_score !== null && u.risk_score !== undefined ? escapeHtml(u.risk_score) + "/100" : "N/A"}</td>
+                  <td>${u.model_score !== null && u.model_score !== undefined ? escapeHtml(Number(u.model_score).toFixed(4)) : "N/A"}</td>
+                </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </div>
       `;
     }
 
     if (attachments.length > 0) {
       html += `
         <h4>Declared Attachments (${attachments.length} &mdash; Never Executed)</h4>
-        <table>
-          <thead><tr><th>Filename</th><th>Declared MIME Type</th><th>Size (bytes)</th><th>Risk Flag</th></tr></thead>
-          <tbody>
-            ${attachments.map(a => `
-              <tr>
-                <td>${escapeHtml(a.filename)}</td>
-                <td>${escapeHtml(a.declared_content_type)}</td>
-                <td>${escapeHtml(a.size_bytes)}</td>
-                <td>${a.risky_extension ? '<span class="tag tag-high">Risky Extension</span>' : (a.archive_extension ? '<span class="tag tag-med">Archive</span>' : '<span class="tag tag-neutral">Standard</span>')}</td>
-              </tr>
-            `).join("")}
-          </tbody>
-        </table>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead><tr><th>Filename</th><th>Declared MIME Type</th><th>Size (bytes)</th><th>Risk Flag</th></tr></thead>
+            <tbody>
+              ${attachments
+                .map(
+                  (a) => `
+                <tr>
+                  <td>${escapeHtml(a.filename)}</td>
+                  <td>${escapeHtml(a.declared_content_type)}</td>
+                  <td>${escapeHtml(a.size_bytes)}</td>
+                  <td>${a.risky_extension ? '<span class="tag tag-high">Risky Extension</span>' : (a.archive_extension ? '<span class="tag tag-med">Archive</span>' : '<span class="tag tag-neutral">Standard</span>')}</td>
+                </tr>`
+                )
+                .join("")}
+            </tbody>
+          </table>
+        </div>
       `;
     }
   } else if (res.module_type === "phishing") {
@@ -237,13 +252,14 @@ function buildDetailedReportHtml(res, options = {}) {
   }
 
   if (report.scoring_policy) {
-    html += `<p style="font-size:0.79rem; color:var(--muted); margin-top:0.85rem;"><strong>Scoring Policy:</strong> ${escapeHtml(report.scoring_policy)}</p>`;
+    html += `<p style="font-size:0.8rem; margin-top:0.9rem;"><strong>Scoring Policy:</strong> ${escapeHtml(report.scoring_policy)}</p>`;
   }
 
   if (!options.hideGraphAction && res.scan_id && res.analysis_status !== "failed") {
     html += `
-      <div style="margin-top:0.9rem; display:flex; gap:0.6rem; flex-wrap:wrap;">
+      <div style="margin-top:1rem; display:flex; gap:0.65rem; flex-wrap:wrap;">
         <button type="button" class="btn-outline btn-sm" onclick="window.openScanInGraph(${Number(res.scan_id)})">Inspect in Knowledge Graph</button>
+        <button type="button" class="btn-outline btn-sm" onclick="window.navigateToView('view-history')">View Scan History</button>
       </div>
     `;
   }
@@ -253,18 +269,21 @@ function buildDetailedReportHtml(res, options = {}) {
 
 function showScanError(containerId, message) {
   const box = document.getElementById(containerId);
-  box.innerHTML = `<div class="error-banner">${escapeHtml(message)}</div>`;
+  box.innerHTML = `<div class="error-banner" style="margin-top:0;">${escapeHtml(message)}</div>`;
   box.classList.add("show");
 }
 
 function showScanLoading(containerId, message) {
   const box = document.getElementById(containerId);
-  box.innerHTML = `<p style="color:var(--accent); font-size:0.9rem;">${escapeHtml(message)}</p>`;
+  box.innerHTML = `<p style="color:var(--earthy-brown); font-size:0.9rem;">${escapeHtml(message)}</p>`;
   box.classList.add("show");
 }
 
+function notifyScanCompleted() {
+  if (typeof window.loadRecentActivity === "function") window.loadRecentActivity();
+}
+
 document.addEventListener("DOMContentLoaded", () => {
-  // 1. Phishing Detection Form
   const phishForm = document.getElementById("form-phishing");
   if (phishForm) {
     phishForm.addEventListener("submit", async (e) => {
@@ -279,7 +298,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
       btn.disabled = true;
       btn.textContent = "Analyzing...";
-      showScanLoading("res-phishing", "Running TF-IDF and phishing classification model...");
+      showScanLoading("res-phishing", "Running TF-IDF extraction and phishing classification model...");
       try {
         const res = await CyberAPI.scanPhishing(text, sender);
         if (res.error) {
@@ -288,6 +307,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const box = document.getElementById("res-phishing");
           box.innerHTML = buildDetailedReportHtml(res);
           box.classList.add("show");
+          notifyScanCompleted();
         }
       } finally {
         btn.disabled = false;
@@ -296,7 +316,6 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 2. Deepfake Detection Form + Client-side Preview & Validation
   const deepInput = document.getElementById("deepfake-file");
   const previewWrap = document.getElementById("deepfake-preview-wrap");
   const previewImg = document.getElementById("deepfake-preview-img");
@@ -313,8 +332,7 @@ document.addEventListener("DOMContentLoaded", () => {
         previewWrap.style.display = "none";
         return;
       }
-      const validExt = /\.(jpg|jpeg|png)$/i.test(file.name);
-      if (!validExt) {
+      if (!/\.(jpg|jpeg|png)$/i.test(file.name)) {
         previewWrap.style.display = "none";
         showScanError("res-deepfake", "Unsupported format. Please select a JPG, JPEG, or PNG image.");
         return;
@@ -357,15 +375,15 @@ document.addEventListener("DOMContentLoaded", () => {
           const box = document.getElementById("res-deepfake");
           box.innerHTML = buildDetailedReportHtml(res);
           box.classList.add("show");
+          notifyScanCompleted();
         }
       } finally {
         btn.disabled = false;
-        btn.textContent = "Analyze Image Authenticity";
+        btn.textContent = "Analyze Image";
       }
     });
   }
 
-  // 3. URL Scanner Form
   const urlForm = document.getElementById("form-url");
   if (urlForm) {
     urlForm.addEventListener("submit", async (e) => {
@@ -373,12 +391,12 @@ document.addEventListener("DOMContentLoaded", () => {
       const btn = document.getElementById("btn-url");
       const urlVal = document.getElementById("url-target").value.trim();
       if (!urlVal) {
-        return showScanError("res-url", "Please enter a URL to scan.");
+        return showScanError("res-url", "Please enter a URL to analyze.");
       }
 
       btn.disabled = true;
-      btn.textContent = "Scanning URL...";
-      showScanLoading("res-url", "Extracting static lexical URL features and evaluating ML classifier...");
+      btn.textContent = "Analyzing URL...";
+      showScanLoading("res-url", "Extracting static lexical URL features and running ML classifier...");
       try {
         const res = await CyberAPI.scanUrl(urlVal);
         if (res.error) {
@@ -387,6 +405,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const box = document.getElementById("res-url");
           box.innerHTML = buildDetailedReportHtml(res);
           box.classList.add("show");
+          notifyScanCompleted();
         }
       } finally {
         btn.disabled = false;
@@ -395,12 +414,11 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
-  // 4. Email Analyzer Form & Sub-tabs
   let activeEmailMode = "paste";
-  document.querySelectorAll("[data-email-tab]").forEach(tab => {
+  document.querySelectorAll("[data-email-tab]").forEach((tab) => {
     tab.addEventListener("click", () => {
-      document.querySelectorAll("[data-email-tab]").forEach(t => t.classList.remove("active"));
-      document.querySelectorAll("#form-email .sub-panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll("[data-email-tab]").forEach((t) => t.classList.remove("active"));
+      document.querySelectorAll("#form-email .sub-panel").forEach((p) => p.classList.remove("active"));
       tab.classList.add("active");
       const targetId = tab.dataset.emailTab;
       document.getElementById(targetId).classList.add("active");
@@ -447,6 +465,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const box = document.getElementById("res-email");
           box.innerHTML = buildDetailedReportHtml(res);
           box.classList.add("show");
+          notifyScanCompleted();
         }
       } finally {
         btn.disabled = false;

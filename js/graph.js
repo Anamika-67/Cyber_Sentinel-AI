@@ -1,31 +1,25 @@
 // =========================================================================
 // CyberSentinel AI — Interactive Database-Driven Knowledge Graph
-// Hierarchical 5-tier layout with Cytoscape.js (works 100% offline).
+// Warm ivory canvas & muted earthy palette using Cytoscape.js (offline).
 // =========================================================================
 
 let cyInstance = null;
 
 function computeHierarchicalPositions(nodes) {
-  // Organize nodes into 5 deterministic horizontal tiers so nodes never overlap:
-  // Tier 0: Scan records
-  // Tier 1: Detection modules
-  // Tier 2: Input types & Risk classifications
-  // Tier 3: Detected indicators
-  // Tier 4: Analysis reports
   const tiers = { 0: [], 1: [], 2: [], 3: [], 4: [] };
-  nodes.forEach(n => {
+  nodes.forEach((n) => {
     const t = Number(n.data.tier ?? 2);
     if (!tiers[t]) tiers[t] = [];
     tiers[t].push(n);
   });
 
-  const rowHeight = 120;
+  const rowHeight = 122;
   const positions = {};
 
-  Object.keys(tiers).forEach(tierKey => {
+  Object.keys(tiers).forEach((tierKey) => {
     const list = tiers[tierKey];
     const tierNum = Number(tierKey);
-    const spacingX = tierNum === 3 ? 210 : 180;
+    const spacingX = tierNum === 3 ? 215 : 185;
     const totalWidth = (list.length - 1) * spacingX;
     const startX = -totalWidth / 2;
     list.forEach((node, idx) => {
@@ -45,8 +39,8 @@ function renderNodeInspector(nodeData) {
 
   if (!nodeData) {
     inspector.innerHTML = `
-      <strong style="color:var(--accent);">Node Details</strong>
-      <p style="color:var(--muted); margin-top:0.35rem;">Click any node in the Knowledge Graph to inspect its attributes or open its stored analysis report.</p>
+      <strong>Node Details</strong>
+      <p style="margin-top:0.35rem;">Click any node in the Knowledge Graph to inspect its stored attributes or open its associated analysis report.</p>
     `;
     return;
   }
@@ -63,7 +57,7 @@ function renderNodeInspector(nodeData) {
   let extra = "";
   if (nodeData.scan_id) {
     extra = `
-      <div style="margin-top:0.7rem;">
+      <div style="margin-top:0.75rem;">
         <button type="button" class="btn btn-sm" onclick="window.openStoredReportModal(${Number(nodeData.scan_id)})">
           Open Stored Analysis Report (#${escapeHtml(nodeData.scan_id)})
         </button>
@@ -73,10 +67,10 @@ function renderNodeInspector(nodeData) {
 
   inspector.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-      <strong style="color:var(--accent);">${escapeHtml(nodeData.full_label || nodeData.label)}</strong>
-      <span class="tag tag-neutral">${escapeHtml(typeLabels[nodeData.node_type] || nodeData.node_type)}</span>
+      <strong style="color:var(--text-primary);">${escapeHtml(nodeData.full_label || nodeData.label)}</strong>
+      <span class="tag tag-module">${escapeHtml(typeLabels[nodeData.node_type] || nodeData.node_type)}</span>
     </div>
-    <p style="margin-top:0.45rem; color:var(--text);">${escapeHtml(nodeData.details || "")}</p>
+    <p style="margin-top:0.45rem; color:var(--text-secondary);">${escapeHtml(nodeData.details || "")}</p>
     ${extra}
   `;
 }
@@ -87,7 +81,7 @@ function populateScanSelector(availableScans, selectedScanId) {
   const currentVal = selectedScanId !== undefined ? String(selectedScanId) : sel.value;
 
   const options = ['<option value="">Recent Scans (up to 12)</option>'];
-  (availableScans || []).forEach(s => {
+  (availableScans || []).forEach((s) => {
     const label = `Scan #${s.scan_id} — ${formatModuleName(s.module_type)} (${s.risk_level})`;
     const isSel = String(s.scan_id) === currentVal ? "selected" : "";
     options.push(`<option value="${escapeHtml(s.scan_id)}" ${isSel}>${escapeHtml(label)}</option>`);
@@ -156,7 +150,7 @@ window.loadKnowledgeGraph = async function (overrideScanId) {
   }
 
   const positions = computeHierarchicalPositions(data.nodes);
-  const positionedNodes = data.nodes.map(n => ({
+  const positionedNodes = data.nodes.map((n) => ({
     ...n,
     position: positions[n.data.id] || { x: 0, y: 0 },
   }));
@@ -172,50 +166,52 @@ window.loadKnowledgeGraph = async function (overrideScanId) {
         selector: "node",
         style: {
           "label": "data(label)",
-          "color": "#f8fafc",
+          "color": "#0F172A",
+          "font-family": "Inter, Arial, sans-serif",
           "font-size": "11px",
-          "font-weight": "600",
+          "font-weight": "500",
           "text-valign": "bottom",
           "text-halign": "center",
           "text-margin-y": 6,
           "text-wrap": "wrap",
-          "text-max-width": "140px",
-          "width": 34,
-          "height": 34,
-          "border-width": 2,
-          "border-color": "#0f172a",
-          "background-color": "#00e5ff",
+          "text-max-width": "145px",
+          "width": 32,
+          "height": 32,
+          "border-width": 1.5,
+          "border-color": "#FFFFFF",
+          "background-color": "#0F172A",
         },
       },
-      { selector: 'node[node_type="scan"]', style: { "background-color": "#00e5ff", "shape": "round-rectangle", "width": 44, "height": 30 } },
-      { selector: 'node[node_type="module"]', style: { "background-color": "#3b82f6", "shape": "ellipse" } },
-      { selector: 'node[node_type="input_type"]', style: { "background-color": "#64748b", "shape": "diamond" } },
-      { selector: 'node[node_type="risk_level"][risk_category="low"]', style: { "background-color": "#10b981", "shape": "hexagon" } },
-      { selector: 'node[node_type="risk_level"][risk_category="suspicious"]', style: { "background-color": "#f59e0b", "shape": "hexagon" } },
-      { selector: 'node[node_type="risk_level"][risk_category="high"]', style: { "background-color": "#ef4444", "shape": "hexagon" } },
-      { selector: 'node[node_type="risk_level"][risk_category="uncertain"]', style: { "background-color": "#94a3b8", "shape": "hexagon" } },
-      { selector: 'node[node_type="indicator"]', style: { "background-color": "#a855f7", "shape": "round-rectangle", "width": 32, "height": 26 } },
-      { selector: 'node[node_type="report"]', style: { "background-color": "#06b6d4", "shape": "rectangle", "width": 36, "height": 28 } },
+      { selector: 'node[node_type="scan"]', style: { "background-color": "#0F172A", "shape": "round-rectangle", "width": 44, "height": 28 } },
+      { selector: 'node[node_type="module"]', style: { "background-color": "#1D4ED8", "shape": "ellipse" } },
+      { selector: 'node[node_type="input_type"]', style: { "background-color": "#64748B", "shape": "diamond" } },
+      { selector: 'node[node_type="risk_level"][risk_category="low"]', style: { "background-color": "#15803D", "shape": "hexagon" } },
+      { selector: 'node[node_type="risk_level"][risk_category="suspicious"]', style: { "background-color": "#D97706", "shape": "hexagon" } },
+      { selector: 'node[node_type="risk_level"][risk_category="high"]', style: { "background-color": "#B91C1C", "shape": "hexagon" } },
+      { selector: 'node[node_type="risk_level"][risk_category="uncertain"]', style: { "background-color": "#94A3B8", "shape": "hexagon" } },
+      { selector: 'node[node_type="indicator"]', style: { "background-color": "#3B82F6", "shape": "round-rectangle", "width": 32, "height": 24 } },
+      { selector: 'node[node_type="report"]', style: { "background-color": "#0284C7", "shape": "rectangle", "width": 36, "height": 26 } },
       {
         selector: "node:selected",
         style: {
           "border-width": 3,
-          "border-color": "#ffffff",
+          "border-color": "#2563EB",
         },
       },
       {
         selector: "edge",
         style: {
-          "width": 1.8,
-          "line-color": "#475569",
-          "target-arrow-color": "#64748b",
+          "width": 1.4,
+          "line-color": "#BFD6F6",
+          "target-arrow-color": "#2563EB",
           "target-arrow-shape": "triangle",
           "curve-style": "bezier",
           "label": "data(label)",
+          "font-family": "Inter, Arial, sans-serif",
           "font-size": "9px",
-          "color": "#cbd5e1",
-          "text-background-color": "#070c18",
-          "text-background-opacity": 0.85,
+          "color": "#475569",
+          "text-background-color": "#FFFFFF",
+          "text-background-opacity": 0.92,
           "text-background-padding": "2px",
           "text-rotation": "autorotate",
         },

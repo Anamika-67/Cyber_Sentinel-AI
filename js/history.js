@@ -1,11 +1,11 @@
 // =========================================================================
-// CyberSentinel AI — Persistent Scan History & Stored Report Modal
+// CyberSentinel AI — Persistent Scan History (with Date Range Filter)
 // =========================================================================
 
 let activeModalBlobUrls = [];
 
 function cleanupModalBlobs() {
-  activeModalBlobUrls.forEach(u => URL.revokeObjectURL(u));
+  activeModalBlobUrls.forEach((u) => URL.revokeObjectURL(u));
   activeModalBlobUrls = [];
 }
 
@@ -16,7 +16,7 @@ window.openStoredReportModal = async function (scanId) {
 
   cleanupModalBlobs();
   titleEl.textContent = `Stored Analysis Report — Scan #${scanId}`;
-  bodyEl.innerHTML = `<p style="color:var(--accent);">Loading stored report from SQLite...</p>`;
+  bodyEl.innerHTML = `<p style="color:var(--earthy-brown);">Loading stored report from SQLite...</p>`;
   modal.classList.remove("hidden");
 
   const detail = await CyberAPI.getScanDetail(scanId);
@@ -28,7 +28,7 @@ window.openStoredReportModal = async function (scanId) {
   let fileSection = "";
   if (detail.has_file) {
     fileSection = `
-      <div style="margin-bottom:1rem; padding:0.85rem; background:var(--bg-input); border:1px solid var(--border); border-radius:8px;">
+      <div style="margin-bottom:1rem; padding:0.9rem; background:var(--bg-surface); border:1px solid var(--border); border-radius:2px;">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
           <strong>Stored File: ${escapeHtml(detail.original_filename || "file")} (${escapeHtml(detail.file_size || 0)} bytes)</strong>
           <button type="button" id="modal-download-file-btn" class="btn-outline btn-sm">Download Original File</button>
@@ -42,12 +42,12 @@ window.openStoredReportModal = async function (scanId) {
   if (detail.text_content) {
     submittedInputSection = `
       <h4>Stored Submitted Content</h4>
-      <pre style="background:var(--bg-input); border:1px solid var(--border); border-radius:6px; padding:0.75rem; font-size:0.82rem; white-space:pre-wrap; word-break:break-word; max-height:180px; overflow-y:auto; margin-bottom:1rem;">${escapeHtml(detail.text_content)}</pre>
+      <pre style="background:var(--bg-surface); border:1px solid var(--border); border-radius:2px; padding:0.8rem; font-size:0.82rem; white-space:pre-wrap; word-break:break-word; max-height:180px; overflow-y:auto; margin-bottom:1rem;">${escapeHtml(detail.text_content)}</pre>
     `;
   }
 
   const actionsHtml = `
-    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; margin-top:1rem; padding-top:0.85rem; border-top:1px solid var(--border);">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; margin-top:1.1rem; padding-top:0.9rem; border-top:1px solid var(--border);">
       <div>
         ${detail.analysis_status === "completed" ? `<button type="button" class="btn-outline btn-sm" id="modal-open-graph-btn">Open in Knowledge Graph</button>` : ""}
       </div>
@@ -55,9 +55,12 @@ window.openStoredReportModal = async function (scanId) {
     </div>
   `;
 
-  bodyEl.innerHTML = fileSection + buildDetailedReportHtml(detail, { hideGraphAction: true }) + submittedInputSection + actionsHtml;
+  bodyEl.innerHTML =
+    fileSection +
+    buildDetailedReportHtml(detail, { hideGraphAction: true, isModal: true }) +
+    submittedInputSection +
+    actionsHtml;
 
-  // Bind download & image preview if file exists
   if (detail.has_file) {
     const dlBtn = document.getElementById("modal-download-file-btn");
     if (dlBtn) {
@@ -89,7 +92,7 @@ window.openStoredReportModal = async function (scanId) {
         img.alt = "Stored uploaded image preview";
         img.style.maxWidth = "320px";
         img.style.maxHeight = "220px";
-        img.style.borderRadius = "6px";
+        img.style.borderRadius = "2px";
         img.style.border = "1px solid var(--border)";
         slot.appendChild(img);
       } catch {
@@ -120,6 +123,7 @@ window.openStoredReportModal = async function (scanId) {
       cleanupModalBlobs();
       if (window.loadHistory) window.loadHistory();
       if (window.loadDashboard) window.loadDashboard();
+      if (window.loadRecentActivity) window.loadRecentActivity();
     });
   }
 };
@@ -131,9 +135,11 @@ window.loadHistory = async function () {
   const search = (document.getElementById("history-search")?.value || "").trim();
   const module = document.getElementById("history-module-filter")?.value || "";
   const risk_level = document.getElementById("history-risk-filter")?.value || "";
+  const date_from = document.getElementById("history-date-from")?.value || "";
+  const date_to = document.getElementById("history-date-to")?.value || "";
 
-  container.innerHTML = `<p style="color:var(--muted);">Loading scan history...</p>`;
-  const res = await CyberAPI.getHistory({ module, risk_level, search });
+  container.innerHTML = `<p style="color:var(--text-secondary);">Loading scan history...</p>`;
+  const res = await CyberAPI.getHistory({ module, risk_level, search, date_from, date_to });
 
   if (res.error) {
     container.innerHTML = `<div class="error-banner">${escapeHtml(res.error)}</div>`;
@@ -151,33 +157,34 @@ window.loadHistory = async function () {
       <table>
         <thead>
           <tr>
-            <th>ID</th>
-            <th>Date &amp; Time</th>
+            <th>Scan Title</th>
             <th>Module</th>
-            <th>Input Preview</th>
+            <th>Date &amp; Time</th>
             <th>Verdict</th>
             <th>Risk Level</th>
-            <th>Risk Score</th>
             <th>Actions</th>
           </tr>
         </thead>
         <tbody>
-          ${scans.map(s => `
+          ${scans
+            .map(
+              (s) => `
             <tr>
-              <td>#${escapeHtml(s.scan_id)}</td>
+              <td style="max-width:240px; word-break:break-word;">
+                <strong>${escapeHtml(s.activity_title || "Scan #" + s.scan_id)}</strong>
+                <div style="font-size:0.78rem; color:var(--text-secondary);">${escapeHtml(s.input_preview || "")}</div>
+              </td>
+              <td><span class="tag tag-module">${escapeHtml(formatModuleName(s.module_type))}</span></td>
               <td style="white-space:nowrap;">${escapeHtml(formatDateTime(s.scan_date))}</td>
-              <td><span class="tag tag-blue">${escapeHtml(formatModuleName(s.module_type))}</span></td>
-              <td style="max-width:240px; word-break:break-word;">${escapeHtml(s.input_preview || "Submitted input")}</td>
               <td>${escapeHtml(s.verdict)}</td>
               <td><span class="tag ${riskBadgeClass(s.risk_level)}">${escapeHtml(s.risk_level)}</span></td>
-              <td>${s.risk_score !== null && s.risk_score !== undefined ? escapeHtml(s.risk_score) + "/100" : "N/A"}</td>
               <td style="white-space:nowrap;">
-                <button type="button" class="btn-outline btn-sm" onclick="window.openStoredReportModal(${Number(s.scan_id)})">Report</button>
-                ${s.analysis_status === "completed" ? `<button type="button" class="btn-outline btn-sm" onclick="window.openScanInGraph(${Number(s.scan_id)})">Graph</button>` : ""}
+                <button type="button" class="btn-outline btn-sm" onclick="window.openStoredReportModal(${Number(s.scan_id)})">View Report</button>
                 <button type="button" class="btn-danger btn-sm" onclick="window.deleteHistoryRow(${Number(s.scan_id)})">Delete</button>
               </td>
-            </tr>
-          `).join("")}
+            </tr>`
+            )
+            .join("")}
         </tbody>
       </table>
     </div>
@@ -193,6 +200,7 @@ window.deleteHistoryRow = async function (scanId) {
   }
   window.loadHistory();
   if (window.loadDashboard) window.loadDashboard();
+  if (window.loadRecentActivity) window.loadRecentActivity();
 };
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -221,10 +229,10 @@ document.addEventListener("DOMContentLoaded", () => {
       searchTimer = setTimeout(() => window.loadHistory(), 220);
     });
   }
-  const modEl = document.getElementById("history-module-filter");
-  if (modEl) modEl.addEventListener("change", () => window.loadHistory());
-  const riskEl = document.getElementById("history-risk-filter");
-  if (riskEl) riskEl.addEventListener("change", () => window.loadHistory());
+  ["history-module-filter", "history-risk-filter", "history-date-from", "history-date-to"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("change", () => window.loadHistory());
+  });
   const refBtn = document.getElementById("refresh-history-btn");
   if (refBtn) refBtn.addEventListener("click", () => window.loadHistory());
 });

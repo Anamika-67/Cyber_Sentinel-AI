@@ -135,14 +135,46 @@ CREATE INDEX IF NOT EXISTS idx_model_metrics_module ON model_metrics(module_type
 """
 
 
+USER_MIGRATION_COLUMNS: list[tuple[str, str]] = [
+    ("phone", "TEXT DEFAULT ''"),
+    ("bio", "TEXT DEFAULT ''"),
+    ("account_type", "TEXT NOT NULL DEFAULT 'Individual'"),
+    ("university_name", "TEXT DEFAULT ''"),
+    ("course_degree", "TEXT DEFAULT ''"),
+    ("university_email", "TEXT DEFAULT ''"),
+    ("graduation_year", "TEXT DEFAULT ''"),
+    ("student_verification_status", "TEXT NOT NULL DEFAULT 'not_submitted'"),
+    ("subscription_plan", "TEXT NOT NULL DEFAULT 'Free'"),
+    ("trial_start_date", "TEXT"),
+    ("trial_expiration_date", "TEXT"),
+    ("profile_photo", "BLOB"),
+    ("profile_photo_mime", "TEXT"),
+]
+
+
+def _migrate_users_table(conn: sqlite3.Connection) -> None:
+    """
+    Safely add profile, student education, and subscription columns to existing
+    users tables without dropping or overwriting existing records.
+    """
+    existing = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(users);").fetchall()
+    }
+    for col_name, col_def in USER_MIGRATION_COLUMNS:
+        if col_name not in existing:
+            conn.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def};")
+
+
 def init_db(db_path: Optional[Path] = None) -> Path:
     """
-    Initialize all tables and indexes if they do not exist.
-    Never drops or overwrites existing records on restart.
+    Initialize all tables and indexes if they do not exist, and run safe
+    additive migrations. Never drops or overwrites existing records on restart.
     """
     path = db_path or get_db_path()
     with db_session(path) as conn:
         conn.executescript(SCHEMA_SQL)
+        _migrate_users_table(conn)
         conn.commit()
     return path
 
@@ -166,6 +198,29 @@ def _safe_json_loads(value: Optional[str], default: Any = None) -> Any:
 # User Operations
 # ---------------------------------------------------------------------------
 
+def _public_user_dict(row: sqlite3.Row) -> dict[str, Any]:
+    """Build a safe public user profile dictionary (never exposes password_hash or raw BLOB)."""
+    d = dict(row)
+    return {
+        "user_id": d["user_id"],
+        "name": d["name"],
+        "email": d["email"],
+        "created_at": d["created_at"],
+        "phone": d.get("phone") or "",
+        "bio": d.get("bio") or "",
+        "account_type": d.get("account_type") or "Individual",
+        "university_name": d.get("university_name") or "",
+        "course_degree": d.get("course_degree") or "",
+        "university_email": d.get("university_email") or "",
+        "graduation_year": d.get("graduation_year") or "",
+        "student_verification_status": d.get("student_verification_status") or "not_submitted",
+        "subscription_plan": d.get("subscription_plan") or "Free",
+        "trial_start_date": d.get("trial_start_date"),
+        "trial_expiration_date": d.get("trial_expiration_date"),
+        "has_profile_photo": bool(d.get("has_profile_photo", 0)),
+    }
+
+
 def create_user(name: str, email: str, password_hash: str) -> dict[str, Any]:
     """Insert a new user record and return its public fields."""
     created_at = utc_now_iso()
@@ -179,34 +234,215 @@ def create_user(name: str, email: str, password_hash: str) -> dict[str, Any]:
                 """,
                 (name.strip(), normalized_email, password_hash, created_at),
             )
-            user_id = cur.lastrowid
-    return {
-        "user_id": user_id,
-        "name": name.strip(),
-        "email": normalized_email,
-        "created_at": created_at,
-    }
+            user_id = int(cur.lastrowid)
+    user = get_user_by_id(user_id)
+    assert user is not None
+    return user
 
 
 def get_user_by_email(email: str) -> Optional[dict[str, Any]]:
-    """Fetch a user row by normalized email."""
+    """Fetch a user row including password_hash for authentication."""
     normalized_email = email.strip().lower()
     with db_session() as conn:
         row = conn.execute(
-            "SELECT user_id, name, email, password_hash, created_at FROM users WHERE email = ?",
+            """
+            SELECT
+                user_id, name, email, password_hash, created_at,
+                phone, bio, account_type, university_name, course_degree,
+                university_email, graduation_year, student_verification_status,
+                subscription_plan, trial_start_date, trial_expiration_date,
+                CASE WHEN profile_photo IS NOT NULL THEN 1 ELSE 0 END AS has_profile_photo
+            FROM users WHERE email = ?
+            """,
             (normalized_email,),
         ).fetchone()
     return dict(row) if row else None
 
 
 def get_user_by_id(user_id: int) -> Optional[dict[str, Any]]:
-    """Fetch public user details by user_id."""
+    """Fetch safe public user profile by user_id."""
     with db_session() as conn:
         row = conn.execute(
-            "SELECT user_id, name, email, created_at FROM users WHERE user_id = ?",
+            """
+            SELECT
+                user_id, name, email, created_at,
+                phone, bio, account_type, university_name, course_degree,
+                university_email, graduation_year, student_verification_status,
+                subscription_plan, trial_start_date, trial_expiration_date,
+                CASE WHEN profile_photo IS NOT NULL THEN 1 ELSE 0 END AS has_profile_photo
+            FROM users WHERE user_id = ?
+            """,
             (user_id,),
         ).fetchone()
-    return dict(row) if row else None
+    return _public_user_dict(row) if row else None
+
+
+def update_user_profile(
+    user_id: int,
+    *,
+    name: str,
+    phone: str = "",
+    bio: str = "",
+    account_type: str = "Individual",
+    university_name: str = "",
+    course_degree: str = "",
+    university_email: str = "",
+    graduation_year: str = "",
+) -> Optional[dict[str, Any]]:
+    """Update editable user profile and optional student education fields."""
+    current = get_user_by_id(user_id)
+    if not current:
+        return None
+
+    clean_uni_email = university_email.strip().lower()
+    prev_uni_email = (current.get("university_email") or "").strip().lower()
+    verif_status = current.get("student_verification_status") or "not_submitted"
+
+    if account_type != "Student":
+        # Preserve prior trial info if any, but do not claim verification for empty email
+        if not clean_uni_email:
+            verif_status = "not_submitted"
+    else:
+        # Changing or submitting a university email marks it submitted (NEVER auto-verified)
+        if clean_uni_email and clean_uni_email != prev_uni_email:
+            verif_status = "submitted_pending_review"
+        elif not clean_uni_email:
+            verif_status = "not_submitted"
+
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                UPDATE users
+                SET name = ?, phone = ?, bio = ?, account_type = ?,
+                    university_name = ?, course_degree = ?, university_email = ?,
+                    graduation_year = ?, student_verification_status = ?
+                WHERE user_id = ?
+                """,
+                (
+                    name.strip(),
+                    phone.strip(),
+                    bio.strip(),
+                    account_type,
+                    university_name.strip(),
+                    course_degree.strip(),
+                    clean_uni_email,
+                    graduation_year.strip(),
+                    verif_status,
+                    user_id,
+                ),
+            )
+    return get_user_by_id(user_id)
+
+
+def update_user_password(user_id: int, new_password_hash: str) -> bool:
+    """Persist a newly hashed Argon2 password."""
+    with db_session() as conn:
+        with conn:
+            cur = conn.execute(
+                "UPDATE users SET password_hash = ? WHERE user_id = ?",
+                (new_password_hash, user_id),
+            )
+            return cur.rowcount > 0
+
+
+def save_user_profile_photo(user_id: int, photo_bytes: bytes, mime_type: str) -> bool:
+    """Store validated user profile photograph as a SQLite BLOB."""
+    with db_session() as conn:
+        with conn:
+            cur = conn.execute(
+                "UPDATE users SET profile_photo = ?, profile_photo_mime = ? WHERE user_id = ?",
+                (sqlite3.Binary(photo_bytes), mime_type, user_id),
+            )
+            return cur.rowcount > 0
+
+
+def get_user_profile_photo(user_id: int) -> Optional[dict[str, Any]]:
+    """Retrieve stored profile photo bytes and MIME type."""
+    with db_session() as conn:
+        row = conn.execute(
+            "SELECT profile_photo, profile_photo_mime FROM users WHERE user_id = ? AND profile_photo IS NOT NULL",
+            (user_id,),
+        ).fetchone()
+    if not row:
+        return None
+    data = row["profile_photo"]
+    if isinstance(data, memoryview):
+        data = bytes(data)
+    return {"data": data, "mime_type": row["profile_photo_mime"] or "image/jpeg"}
+
+
+def delete_user_profile_photo(user_id: int) -> bool:
+    """Clear stored profile photograph so the UI falls back to initials."""
+    with db_session() as conn:
+        with conn:
+            cur = conn.execute(
+                "UPDATE users SET profile_photo = NULL, profile_photo_mime = NULL WHERE user_id = ?",
+                (user_id,),
+            )
+            return cur.rowcount > 0
+
+
+def update_user_subscription(
+    user_id: int,
+    *,
+    subscription_plan: str,
+    student_verification_status: Optional[str] = None,
+    trial_start_date: Optional[str] = None,
+    trial_expiration_date: Optional[str] = None,
+    university_name: Optional[str] = None,
+    course_degree: Optional[str] = None,
+    university_email: Optional[str] = None,
+    graduation_year: Optional[str] = None,
+    account_type: Optional[str] = None,
+) -> Optional[dict[str, Any]]:
+    """Update subscription plan and optional student trial metadata in SQLite."""
+    current = get_user_by_id(user_id)
+    if not current:
+        return None
+
+    with db_session() as conn:
+        with conn:
+            conn.execute(
+                """
+                UPDATE users
+                SET subscription_plan = ?,
+                    student_verification_status = ?,
+                    trial_start_date = ?,
+                    trial_expiration_date = ?,
+                    university_name = ?,
+                    course_degree = ?,
+                    university_email = ?,
+                    graduation_year = ?,
+                    account_type = ?
+                WHERE user_id = ?
+                """,
+                (
+                    subscription_plan,
+                    student_verification_status
+                    if student_verification_status is not None
+                    else current["student_verification_status"],
+                    trial_start_date if trial_start_date is not None else current["trial_start_date"],
+                    trial_expiration_date
+                    if trial_expiration_date is not None
+                    else current["trial_expiration_date"],
+                    university_name.strip()
+                    if university_name is not None
+                    else current["university_name"],
+                    course_degree.strip()
+                    if course_degree is not None
+                    else current["course_degree"],
+                    university_email.strip().lower()
+                    if university_email is not None
+                    else current["university_email"],
+                    graduation_year.strip()
+                    if graduation_year is not None
+                    else current["graduation_year"],
+                    account_type if account_type is not None else current["account_type"],
+                    user_id,
+                ),
+            )
+    return get_user_by_id(user_id)
 
 
 # ---------------------------------------------------------------------------
@@ -328,12 +564,28 @@ def _build_safe_preview(module_type: str, filename: Optional[str], text_content:
     return clean[:75] + ("..." if len(clean) > 75 else "")
 
 
+ACTIVITY_LABELS = {
+    "phishing": "Phishing message analysis",
+    "deepfake": "Image authenticity check",
+    "url": "Website URL analysis",
+    "email": "Email security report",
+}
+
+
+def _build_privacy_safe_activity_title(module_type: str, scan_id: int) -> str:
+    """Generate a readable sidebar activity title without exposing private text, emails, or URLs."""
+    base = ACTIVITY_LABELS.get(module_type, "Security analysis")
+    return f"{base} #{scan_id}"
+
+
 def list_user_scans(
     user_id: int,
     *,
     module_type: Optional[str] = None,
     risk_level: Optional[str] = None,
     search: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
     include_failed: bool = True,
     limit: int = 100,
     offset: int = 0,
@@ -366,6 +618,12 @@ def list_user_scans(
     if risk_level:
         query.append("AND LOWER(h.risk_level) = LOWER(?)")
         params.append(risk_level.strip())
+    if date_from:
+        query.append("AND substr(h.scan_date, 1, 10) >= ?")
+        params.append(date_from.strip()[:10])
+    if date_to:
+        query.append("AND substr(h.scan_date, 1, 10) <= ?")
+        params.append(date_to.strip()[:10])
     if search:
         like_term = f"%{search.strip()}%"
         query.append(
@@ -390,15 +648,25 @@ def list_user_scans(
     results: list[dict[str, Any]] = []
     for row in rows:
         item = dict(row)
+        item["activity_title"] = _build_privacy_safe_activity_title(
+            item["module_type"], int(item["scan_id"])
+        )
         item["input_preview"] = _build_safe_preview(
             item["module_type"], item.get("original_filename"), item.get("text_content")
         )
         item["has_file"] = bool(item["has_file"])
         item["detected_indicators"] = _safe_json_loads(item.get("detected_indicators"), [])
-        # Do not expose full text content in list view
         item.pop("text_content", None)
         results.append(item)
     return results
+
+
+def clear_user_scans(user_id: int) -> int:
+    """Delete all scan history records owned by the user (cascades to inputs and results)."""
+    with db_session() as conn:
+        with conn:
+            cur = conn.execute("DELETE FROM scan_history WHERE user_id = ?", (user_id,))
+            return int(cur.rowcount)
 
 
 def get_scan_detail(user_id: int, scan_id: int) -> Optional[dict[str, Any]]:

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -31,7 +32,14 @@ from backend.config import (
     PROJECT_ROOT,
 )
 from backend.detectors import deepfake, email_analyzer, phishing, url_scanner
-from backend.security import compute_sha256, sanitize_filename, validate_image_upload
+from backend.security import (
+    compute_sha256,
+    hash_password,
+    sanitize_filename,
+    validate_image_upload,
+    validate_password_strength,
+    verify_password,
+)
 
 logger = logging.getLogger("cybersentinel")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -97,6 +105,34 @@ class PhishingScanRequest(BaseModel):
 
 class UrlScanRequest(BaseModel):
     url: str = Field(..., min_length=3, max_length=MAX_URL_LENGTH)
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: str = Field(..., min_length=2, max_length=80)
+    phone: str = Field(default="", max_length=32)
+    bio: str = Field(default="", max_length=500)
+    account_type: str = Field(default="Individual")
+    university_name: str = Field(default="", max_length=160)
+    course_degree: str = Field(default="", max_length=160)
+    university_email: str = Field(default="", max_length=120)
+    graduation_year: str = Field(default="", max_length=10)
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(..., min_length=1, max_length=128)
+    new_password: str = Field(..., min_length=8, max_length=128)
+
+
+class SubscriptionPlanRequest(BaseModel):
+    plan: str = Field(..., description="Free, Pro, or Business (local academic demonstration)")
+
+
+class StudentTrialRequest(BaseModel):
+    action: str = Field(..., description="submit or confirm_demo")
+    university_name: str = Field(default="", max_length=160)
+    course_degree: str = Field(default="", max_length=160)
+    university_email: str = Field(default="", max_length=120)
+    graduation_year: str = Field(default="", max_length=10)
 
 
 # ---------------------------------------------------------------------------
@@ -201,6 +237,279 @@ def api_me(current_user: dict[str, Any] = Depends(auth.get_current_user)) -> dic
             "high_risk_scans": stats["kpis"]["high_risk_scans"],
         },
     }
+
+
+# ---------------------------------------------------------------------------
+# User Profile, Student Verification & Local Demonstration Subscription APIs
+# ---------------------------------------------------------------------------
+
+ALLOWED_ACCOUNT_TYPES = {"Individual", "Student", "Business"}
+ALLOWED_PLANS = {"Free", "Pro", "Business"}
+MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024  # 2 MB
+
+
+@app.get("/api/profile")
+def api_get_profile(
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    stats = database.get_dashboard_stats(current_user["user_id"])
+    return {
+        "profile": current_user,
+        "summary": {
+            "total_completed_scans": stats["kpis"]["total_completed_scans"],
+            "high_risk_scans": stats["kpis"]["high_risk_scans"],
+        },
+    }
+
+
+@app.put("/api/profile")
+def api_update_profile(
+    payload: ProfileUpdateRequest,
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    if payload.account_type not in ALLOWED_ACCOUNT_TYPES:
+        raise HTTPException(
+            status_code=400,
+            detail="Account type must be Individual, Student, or Business.",
+        )
+
+    uni_email = payload.university_email.strip().lower()
+    if uni_email and not auth.EMAIL_PATTERN.match(uni_email):
+        raise HTTPException(status_code=400, detail="Please enter a valid university email address.")
+
+    updated = database.update_user_profile(
+        current_user["user_id"],
+        name=payload.name,
+        phone=payload.phone,
+        bio=payload.bio,
+        account_type=payload.account_type,
+        university_name=payload.university_name,
+        course_degree=payload.course_degree,
+        university_email=uni_email,
+        graduation_year=payload.graduation_year,
+    )
+    if not updated:
+        raise HTTPException(status_code=404, detail="User profile not found.")
+    return {"status": "updated", "profile": updated}
+
+
+@app.post("/api/profile/photo")
+async def api_upload_profile_photo(
+    file: UploadFile = File(...),
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    safe_name = sanitize_filename(file.filename or "avatar.jpg")
+    photo_bytes = await file.read(MAX_PROFILE_PHOTO_BYTES + 1)
+    if len(photo_bytes) > MAX_PROFILE_PHOTO_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Profile photograph must be 2 MB or smaller.",
+        )
+    valid, err_msg, mime = validate_image_upload(
+        safe_name, photo_bytes, max_bytes=MAX_PROFILE_PHOTO_BYTES
+    )
+    if not valid:
+        raise HTTPException(status_code=400, detail=err_msg)
+
+    database.save_user_profile_photo(current_user["user_id"], photo_bytes, mime)
+    updated = database.get_user_by_id(current_user["user_id"])
+    return {"status": "uploaded", "profile": updated}
+
+
+@app.get("/api/profile/photo")
+def api_get_profile_photo(
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> Response:
+    rec = database.get_user_profile_photo(current_user["user_id"])
+    if not rec:
+        raise HTTPException(status_code=404, detail="No profile photograph uploaded.")
+    return Response(
+        content=rec["data"],
+        media_type=rec["mime_type"],
+        headers={"Cache-Control": "private, max-age=60"},
+    )
+
+
+@app.delete("/api/profile/photo")
+def api_delete_profile_photo(
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    database.delete_user_profile_photo(current_user["user_id"])
+    updated = database.get_user_by_id(current_user["user_id"])
+    return {"status": "removed", "profile": updated}
+
+
+@app.post("/api/profile/password")
+def api_change_password(
+    payload: PasswordChangeRequest,
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    user_row = database.get_user_by_email(current_user["email"])
+    if not user_row or not verify_password(payload.current_password, user_row["password_hash"]):
+        raise HTTPException(status_code=401, detail="Current password is incorrect.")
+
+    valid, err = validate_password_strength(payload.new_password)
+    if not valid:
+        raise HTTPException(status_code=400, detail=err)
+
+    new_hash = hash_password(payload.new_password)
+    database.update_user_password(current_user["user_id"], new_hash)
+    return {"status": "password_updated"}
+
+
+@app.post("/api/profile/student-trial")
+def api_student_trial(
+    payload: StudentTrialRequest,
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    """
+    Two-step transparent local academic demonstration workflow for student Pro trial:
+    - 'submit': records university email & education details as submitted_pending_review
+      (NEVER auto-verifies merely because of an educational domain).
+    - 'confirm_demo': clearly labelled local demonstration manual approval that activates
+      a 30-day simulated Pro trial stored in SQLite.
+    """
+    action = payload.action.strip().lower()
+    if action not in {"submit", "confirm_demo"}:
+        raise HTTPException(status_code=400, detail="Invalid student trial action.")
+
+    uni_email = (payload.university_email or current_user.get("university_email") or "").strip().lower()
+    uni_name = (payload.university_name or current_user.get("university_name") or "").strip()
+    course = (payload.course_degree or current_user.get("course_degree") or "").strip()
+    grad_year = (payload.graduation_year or current_user.get("graduation_year") or "").strip()
+
+    if not uni_email or not auth.EMAIL_PATTERN.match(uni_email):
+        raise HTTPException(
+            status_code=400,
+            detail="Please enter a valid university email address before applying.",
+        )
+
+    if action == "submit":
+        updated = database.update_user_subscription(
+            current_user["user_id"],
+            subscription_plan=current_user.get("subscription_plan") or "Free",
+            student_verification_status="submitted_pending_review",
+            university_name=uni_name,
+            course_degree=course,
+            university_email=uni_email,
+            graduation_year=grad_year,
+            account_type="Student",
+        )
+        return {
+            "status": "submitted_pending_review",
+            "message": (
+                "University email recorded as submitted (not yet verified). "
+                "Because CyberSentinel AI runs offline without an external email verification service, "
+                "you can complete manual demonstration verification below to preview the 30-day Student Pro trial."
+            ),
+            "profile": updated,
+        }
+
+    # action == "confirm_demo"
+    if current_user.get("student_verification_status") not in {"submitted_pending_review", "demo_verified"}:
+        raise HTTPException(
+            status_code=400,
+            detail="Submit your university email address first before confirming demonstration verification.",
+        )
+
+    now = datetime.now(timezone.utc)
+    expires = now + timedelta(days=30)
+    updated = database.update_user_subscription(
+        current_user["user_id"],
+        subscription_plan="Pro",
+        student_verification_status="demo_verified",
+        trial_start_date=now.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        trial_expiration_date=expires.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        university_name=uni_name,
+        course_degree=course,
+        university_email=uni_email,
+        graduation_year=grad_year,
+        account_type="Student",
+    )
+    return {
+        "status": "demo_trial_activated",
+        "message": (
+            "Demonstration Student Pro trial activated for 30 days (local academic demonstration; "
+            "no real billing or external university verification performed)."
+        ),
+        "profile": updated,
+    }
+
+
+@app.post("/api/subscription/plan")
+def api_switch_plan(
+    payload: SubscriptionPlanRequest,
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    """Local academic demonstration subscription plan selector (no payment processing)."""
+    plan = payload.plan.strip().title()
+    if plan not in ALLOWED_PLANS:
+        raise HTTPException(status_code=400, detail="Plan must be Free, Pro, or Business.")
+
+    updated = database.update_user_subscription(
+        current_user["user_id"],
+        subscription_plan=plan,
+    )
+    return {
+        "status": "plan_updated_demo",
+        "message": (
+            f"Switched to the {plan} plan (local academic demonstration — no payment details "
+            "were collected and no real financial transaction occurred)."
+        ),
+        "profile": updated,
+    }
+
+
+@app.get("/api/activity/recent")
+def api_recent_activity(
+    limit: int = Query(default=40, ge=1, le=100),
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    """
+    Return recent user scan activity with privacy-safe titles grouped by
+    Today, Yesterday, Previous 7 Days, and Older for the sidebar.
+    """
+    scans = database.list_user_scans(
+        current_user["user_id"],
+        include_failed=True,
+        limit=limit,
+    )
+    now_date = datetime.now(timezone.utc).date()
+    groups_order = ["Today", "Yesterday", "Previous 7 Days", "Older"]
+    grouped: dict[str, list[dict[str, Any]]] = {g: [] for g in groups_order}
+
+    for s in scans:
+        raw_date = (s.get("scan_date") or "")[:10]
+        try:
+            d = datetime.strptime(raw_date, "%Y-%m-%d").date()
+            delta = (now_date - d).days
+        except ValueError:
+            delta = 999
+
+        if delta <= 0:
+            bucket = "Today"
+        elif delta == 1:
+            bucket = "Yesterday"
+        elif delta <= 7:
+            bucket = "Previous 7 Days"
+        else:
+            bucket = "Older"
+
+        grouped[bucket].append(
+            {
+                "scan_id": s["scan_id"],
+                "title": s["activity_title"],
+                "module_type": s["module_type"],
+                "risk_level": s["risk_level"],
+                "verdict": s["verdict"],
+                "scan_date": s["scan_date"],
+            }
+        )
+
+    non_empty_groups = [
+        {"label": g, "items": grouped[g]} for g in groups_order if grouped[g]
+    ]
+    return {"groups": non_empty_groups, "total": len(scans)}
 
 
 # ---------------------------------------------------------------------------
@@ -616,6 +925,8 @@ def api_history_list(
     module: Optional[str] = Query(default=None),
     risk_level: Optional[str] = Query(default=None),
     search: Optional[str] = Query(default=None),
+    date_from: Optional[str] = Query(default=None),
+    date_to: Optional[str] = Query(default=None),
     limit: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     current_user: dict[str, Any] = Depends(auth.get_current_user),
@@ -625,11 +936,21 @@ def api_history_list(
         module_type=module,
         risk_level=risk_level,
         search=search,
+        date_from=date_from,
+        date_to=date_to,
         include_failed=True,
         limit=limit,
         offset=offset,
     )
     return {"scans": scans, "count": len(scans)}
+
+
+@app.delete("/api/history")
+def api_history_clear_all(
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    deleted_count = database.clear_user_scans(current_user["user_id"])
+    return {"status": "cleared", "deleted_count": deleted_count}
 
 
 @app.get("/api/history/{scan_id}")
