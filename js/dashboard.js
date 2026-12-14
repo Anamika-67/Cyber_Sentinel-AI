@@ -90,7 +90,7 @@ window.loadDashboard = async function () {
           {
             label: "Completed Scans",
             data: [bm.phishing || 0, bm.deepfake || 0, bm.url || 0, bm.email || 0],
-            backgroundColor: ["#3B82F6", "#60A5FA", "#2563EB", "#38BDF8"],
+            backgroundColor: ["#4E89DF", "#6AA2EA", "#336FD1", "#5BA6E8"],
             borderRadius: 4,
           },
         ],
@@ -101,11 +101,11 @@ window.loadDashboard = async function () {
         scales: {
           y: {
             beginAtZero: true,
-            ticks: { precision: 0, color: "#94A3B8" },
-            grid: { color: "#1A315A" },
+            ticks: { precision: 0, color: "#526D8E" },
+            grid: { color: "#D4E5F9" },
           },
           x: {
-            ticks: { color: "#94A3B8" },
+            ticks: { color: "#526D8E" },
             grid: { display: false },
           },
         },
@@ -126,8 +126,8 @@ window.loadDashboard = async function () {
               rd["High risk"] || 0,
               rd["Uncertain"] || 0,
             ],
-            backgroundColor: ["#34D399", "#FBBF24", "#F87171", "#64748B"],
-            borderColor: "#0B1D3D",
+            backgroundColor: ["#15803D", "#D97706", "#B91C1C", "#64748B"],
+            borderColor: "#F2F8FF",
             borderWidth: 2,
           },
         ],
@@ -135,7 +135,7 @@ window.loadDashboard = async function () {
       options: {
         animation: false,
         plugins: {
-          legend: { labels: { color: "#E2E8F0" } },
+          legend: { labels: { color: "#17365D" } },
         },
       },
     });
