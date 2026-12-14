@@ -246,6 +246,7 @@ def api_me(current_user: dict[str, Any] = Depends(auth.get_current_user)) -> dic
 ALLOWED_ACCOUNT_TYPES = {"Individual", "Student", "Business"}
 ALLOWED_PLANS = {"Free", "Pro", "Business"}
 MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024  # 2 MB
+MAX_PROFILE_BANNER_BYTES = 4 * 1024 * 1024  # 4 MB
 
 
 @app.get("/api/profile")
@@ -335,6 +336,52 @@ def api_delete_profile_photo(
     current_user: dict[str, Any] = Depends(auth.get_current_user),
 ) -> dict[str, Any]:
     database.delete_user_profile_photo(current_user["user_id"])
+    updated = database.get_user_by_id(current_user["user_id"])
+    return {"status": "removed", "profile": updated}
+
+
+@app.post("/api/profile/banner")
+async def api_upload_profile_banner(
+    file: UploadFile = File(...),
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    safe_name = sanitize_filename(file.filename or "cover.jpg")
+    banner_bytes = await file.read(MAX_PROFILE_BANNER_BYTES + 1)
+    if len(banner_bytes) > MAX_PROFILE_BANNER_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail="Background image must be 4 MB or smaller.",
+        )
+    valid, err_msg, mime = validate_image_upload(
+        safe_name, banner_bytes, max_bytes=MAX_PROFILE_BANNER_BYTES
+    )
+    if not valid:
+        raise HTTPException(status_code=400, detail=err_msg)
+
+    database.save_user_profile_banner(current_user["user_id"], banner_bytes, mime)
+    updated = database.get_user_by_id(current_user["user_id"])
+    return {"status": "uploaded", "profile": updated}
+
+
+@app.get("/api/profile/banner")
+def api_get_profile_banner(
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> Response:
+    rec = database.get_user_profile_banner(current_user["user_id"])
+    if not rec:
+        raise HTTPException(status_code=404, detail="No background image uploaded.")
+    return Response(
+        content=rec["data"],
+        media_type=rec["mime_type"],
+        headers={"Cache-Control": "private, max-age=60"},
+    )
+
+
+@app.delete("/api/profile/banner")
+def api_delete_profile_banner(
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    database.delete_user_profile_banner(current_user["user_id"])
     updated = database.get_user_by_id(current_user["user_id"])
     return {"status": "removed", "profile": updated}
 

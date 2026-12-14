@@ -149,6 +149,8 @@ USER_MIGRATION_COLUMNS: list[tuple[str, str]] = [
     ("trial_expiration_date", "TEXT"),
     ("profile_photo", "BLOB"),
     ("profile_photo_mime", "TEXT"),
+    ("profile_banner", "BLOB"),
+    ("profile_banner_mime", "TEXT"),
 ]
 
 
@@ -218,6 +220,7 @@ def _public_user_dict(row: sqlite3.Row) -> dict[str, Any]:
         "trial_start_date": d.get("trial_start_date"),
         "trial_expiration_date": d.get("trial_expiration_date"),
         "has_profile_photo": bool(d.get("has_profile_photo", 0)),
+        "has_profile_banner": bool(d.get("has_profile_banner", 0)),
     }
 
 
@@ -251,7 +254,8 @@ def get_user_by_email(email: str) -> Optional[dict[str, Any]]:
                 phone, bio, account_type, university_name, course_degree,
                 university_email, graduation_year, student_verification_status,
                 subscription_plan, trial_start_date, trial_expiration_date,
-                CASE WHEN profile_photo IS NOT NULL THEN 1 ELSE 0 END AS has_profile_photo
+                CASE WHEN profile_photo IS NOT NULL THEN 1 ELSE 0 END AS has_profile_photo,
+                CASE WHEN profile_banner IS NOT NULL THEN 1 ELSE 0 END AS has_profile_banner
             FROM users WHERE email = ?
             """,
             (normalized_email,),
@@ -269,7 +273,8 @@ def get_user_by_id(user_id: int) -> Optional[dict[str, Any]]:
                 phone, bio, account_type, university_name, course_degree,
                 university_email, graduation_year, student_verification_status,
                 subscription_plan, trial_start_date, trial_expiration_date,
-                CASE WHEN profile_photo IS NOT NULL THEN 1 ELSE 0 END AS has_profile_photo
+                CASE WHEN profile_photo IS NOT NULL THEN 1 ELSE 0 END AS has_profile_photo,
+                CASE WHEN profile_banner IS NOT NULL THEN 1 ELSE 0 END AS has_profile_banner
             FROM users WHERE user_id = ?
             """,
             (user_id,),
@@ -378,6 +383,43 @@ def delete_user_profile_photo(user_id: int) -> bool:
         with conn:
             cur = conn.execute(
                 "UPDATE users SET profile_photo = NULL, profile_photo_mime = NULL WHERE user_id = ?",
+                (user_id,),
+            )
+            return cur.rowcount > 0
+
+
+def save_user_profile_banner(user_id: int, banner_bytes: bytes, mime_type: str) -> bool:
+    """Store validated user profile background/cover image as a SQLite BLOB."""
+    with db_session() as conn:
+        with conn:
+            cur = conn.execute(
+                "UPDATE users SET profile_banner = ?, profile_banner_mime = ? WHERE user_id = ?",
+                (sqlite3.Binary(banner_bytes), mime_type, user_id),
+            )
+            return cur.rowcount > 0
+
+
+def get_user_profile_banner(user_id: int) -> Optional[dict[str, Any]]:
+    """Retrieve stored profile background/cover image bytes and MIME type."""
+    with db_session() as conn:
+        row = conn.execute(
+            "SELECT profile_banner, profile_banner_mime FROM users WHERE user_id = ? AND profile_banner IS NOT NULL",
+            (user_id,),
+        ).fetchone()
+    if not row:
+        return None
+    data = row["profile_banner"]
+    if isinstance(data, memoryview):
+        data = bytes(data)
+    return {"data": data, "mime_type": row["profile_banner_mime"] or "image/jpeg"}
+
+
+def delete_user_profile_banner(user_id: int) -> bool:
+    """Clear stored profile background/cover image."""
+    with db_session() as conn:
+        with conn:
+            cur = conn.execute(
+                "UPDATE users SET profile_banner = NULL, profile_banner_mime = NULL WHERE user_id = ?",
                 (user_id,),
             )
             return cur.rowcount > 0

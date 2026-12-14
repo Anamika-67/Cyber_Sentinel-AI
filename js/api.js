@@ -203,6 +203,37 @@ const CyberAPI = {
     return res;
   },
 
+  async uploadProfileBanner(file) {
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await apiRequest("/profile/banner", {
+      method: "POST",
+      body: fd,
+    });
+    if (res && res.profile) {
+      localStorage.setItem("cs_user", JSON.stringify(res.profile));
+    }
+    return res;
+  },
+
+  async fetchProfileBannerBlob() {
+    const token = localStorage.getItem("cs_token");
+    if (!token) return null;
+    const res = await fetch(`${API_BASE}/profile/banner`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return null;
+    return await res.blob();
+  },
+
+  async deleteProfileBanner() {
+    const res = await apiRequest("/profile/banner", { method: "DELETE" });
+    if (res && res.profile) {
+      localStorage.setItem("cs_user", JSON.stringify(res.profile));
+    }
+    return res;
+  },
+
   async changePassword(current_password, new_password) {
     return apiRequest("/profile/password", {
       method: "POST",

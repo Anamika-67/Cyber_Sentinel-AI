@@ -4,6 +4,7 @@
 // =========================================================================
 
 let profileAvatarBlobUrl = null;
+let profileBannerBlobUrl = null;
 let cachedProfile = null;
 
 function setFeedback(elId, msg, isError = false) {
@@ -186,7 +187,56 @@ window.loadProfile = async function (keepEditMode = false) {
   toggleStudentPanelVisibility();
   renderStudentStatusBox(p);
   await renderProfileAvatar(p);
+  await renderProfileBanner(p);
 };
+
+async function renderProfileBanner(profile) {
+  const bannerImg = document.getElementById("profile-banner-img");
+  const previewImg = document.getElementById("profile-banner-preview-img");
+  const previewLbl = document.getElementById("profile-banner-preview-label");
+  const quickRemoveBtn = document.getElementById("btn-remove-banner-quick");
+
+  if (profileBannerBlobUrl) {
+    URL.revokeObjectURL(profileBannerBlobUrl);
+    profileBannerBlobUrl = null;
+  }
+
+  const resetBanner = () => {
+    if (bannerImg) {
+      bannerImg.removeAttribute("src");
+      bannerImg.classList.remove("visible");
+    }
+    if (previewImg) {
+      previewImg.removeAttribute("src");
+      previewImg.classList.remove("visible");
+    }
+    if (previewLbl) previewLbl.style.display = "inline-block";
+    if (quickRemoveBtn) quickRemoveBtn.style.display = "none";
+  };
+
+  resetBanner();
+
+  if (profile && profile.has_profile_banner) {
+    try {
+      const blob = await CyberAPI.fetchProfileBannerBlob();
+      if (blob) {
+        profileBannerBlobUrl = URL.createObjectURL(blob);
+        if (bannerImg) {
+          bannerImg.src = profileBannerBlobUrl;
+          bannerImg.classList.add("visible");
+        }
+        if (previewImg) {
+          previewImg.src = profileBannerBlobUrl;
+          previewImg.classList.add("visible");
+        }
+        if (previewLbl) previewLbl.style.display = "none";
+        if (quickRemoveBtn) quickRemoveBtn.style.display = "inline-flex";
+      }
+    } catch {
+      resetBanner();
+    }
+  }
+}
 
 let selectedBillingCycle = "monthly";
 let pendingPlanToActivate = null;
@@ -408,6 +458,100 @@ document.addEventListener("DOMContentLoaded", () => {
         setFeedback("profile-feedback", res.error, true);
       } else {
         setFeedback("profile-feedback", "Profile photograph removed. Displaying initials.");
+        await window.loadProfile(true);
+      }
+    });
+  }
+
+  // Helper to validate & upload profile cover/background image
+  async function handleBannerUpload(file, keepEditMode) {
+    if (!file) {
+      setFeedback("profile-feedback", "Please choose a JPG or PNG background image first.", true);
+      return;
+    }
+    if (!/\.(jpg|jpeg|png)$/i.test(file.name)) {
+      setFeedback("profile-feedback", "Background image must be JPG, JPEG, or PNG.", true);
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setFeedback("profile-feedback", "Background image exceeds the 4 MB limit.", true);
+      return;
+    }
+    const res = await CyberAPI.uploadProfileBanner(file);
+    if (res.error) {
+      setFeedback("profile-feedback", res.error, true);
+    } else {
+      setFeedback("profile-feedback", "Profile background image updated.");
+      await window.loadProfile(keepEditMode);
+    }
+  }
+
+  // LinkedIn-style quick "Edit Background" button directly on the cover banner
+  const quickBannerBtn = document.getElementById("btn-change-banner-quick");
+  const quickBannerInput = document.getElementById("profile-banner-quick-input");
+  if (quickBannerBtn && quickBannerInput) {
+    quickBannerBtn.addEventListener("click", () => quickBannerInput.click());
+    quickBannerInput.addEventListener("change", async () => {
+      const file = quickBannerInput.files?.[0];
+      if (!file) return;
+      quickBannerBtn.disabled = true;
+      try {
+        await handleBannerUpload(file, false);
+      } finally {
+        quickBannerInput.value = "";
+        quickBannerBtn.disabled = false;
+      }
+    });
+  }
+
+  // LinkedIn-style quick "Remove" cover button
+  const quickRemoveBannerBtn = document.getElementById("btn-remove-banner-quick");
+  if (quickRemoveBannerBtn) {
+    quickRemoveBannerBtn.addEventListener("click", async () => {
+      quickRemoveBannerBtn.disabled = true;
+      try {
+        const res = await CyberAPI.deleteProfileBanner();
+        if (res.error) {
+          setFeedback("profile-feedback", res.error, true);
+        } else {
+          setFeedback("profile-feedback", "Background image removed.");
+          await window.loadProfile(false);
+        }
+      } finally {
+        quickRemoveBannerBtn.disabled = false;
+      }
+    });
+  }
+
+  // Edit Profile form: Upload background image
+  const bannerForm = document.getElementById("form-profile-banner");
+  if (bannerForm) {
+    bannerForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("profile-banner-input");
+      const file = input?.files?.[0];
+      const btn = document.getElementById("btn-upload-banner");
+      btn.disabled = true;
+      btn.textContent = "Uploading...";
+      try {
+        await handleBannerUpload(file, true);
+        if (input) input.value = "";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Upload Background";
+      }
+    });
+  }
+
+  // Edit Profile form: Reset background image to default
+  const removeBannerBtn = document.getElementById("btn-remove-banner");
+  if (removeBannerBtn) {
+    removeBannerBtn.addEventListener("click", async () => {
+      const res = await CyberAPI.deleteProfileBanner();
+      if (res.error) {
+        setFeedback("profile-feedback", res.error, true);
+      } else {
+        setFeedback("profile-feedback", "Background image reset to default.");
         await window.loadProfile(true);
       }
     });

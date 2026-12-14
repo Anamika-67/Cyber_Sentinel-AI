@@ -436,7 +436,19 @@
           <!-- VIEW MODE: LinkedIn / Discord-Style Profile Showcase -->
           <div id="profile-view-mode">
             <div class="social-profile-card">
-              <div class="profile-banner"></div>
+              <div class="profile-banner" id="profile-banner-box">
+                <img id="profile-banner-img" class="profile-banner-img" alt="Profile background image" />
+                <div class="profile-banner-actions">
+                  <input type="file" id="profile-banner-quick-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden />
+                  <button type="button" id="btn-change-banner-quick" class="banner-action-btn" title="Upload background image">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                    <span>Edit Background</span>
+                  </button>
+                  <button type="button" id="btn-remove-banner-quick" class="banner-action-btn danger" style="display:none;" title="Remove background image">
+                    Remove
+                  </button>
+                </div>
+              </div>
               <div class="profile-identity-body">
                 <div class="profile-top-row">
                   <div class="profile-avatar-ring">
@@ -548,6 +560,22 @@
                   <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
                     <button type="submit" id="btn-upload-photo" class="btn btn-sm">Upload Photograph</button>
                     <button type="button" id="btn-remove-photo" class="btn-outline btn-sm">Use Initials</button>
+                  </div>
+                </form>
+
+                <hr style="border:0; border-top:1px solid rgba(8,28,48,0.18); margin:1.35rem 0;" />
+
+                <h3 style="margin-bottom:0.65rem;">Profile Background Image</h3>
+                <div class="profile-banner-preview" id="profile-banner-preview-box">
+                  <img id="profile-banner-preview-img" class="profile-banner-img" alt="Background preview" />
+                  <span id="profile-banner-preview-label" class="banner-preview-placeholder">Default Sky-Blue Cover</span>
+                </div>
+                <form id="form-profile-banner">
+                  <label for="profile-banner-input">Upload / Change Background Cover (JPG or PNG, max 4 MB)</label>
+                  <input type="file" id="profile-banner-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" />
+                  <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+                    <button type="submit" id="btn-upload-banner" class="btn btn-sm">Upload Background</button>
+                    <button type="button" id="btn-remove-banner" class="btn-outline btn-sm">Reset Default</button>
                   </div>
                 </form>
               </div>
