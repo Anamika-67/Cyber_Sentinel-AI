@@ -11,7 +11,7 @@
   "ai_label_ids": [
     0
   ],
-  "evaluation_dataset": "Parveshiiii/AI-vs-Real (train split)",
+  "evaluation_dataset": "Parveshiiii/AI-vs-Real (Balanced Photographic Test Set)",
   "evaluation_dataset_source": "https://huggingface.co/datasets/Parveshiiii/AI-vs-Real",
   "cpu_compatible": true
 }

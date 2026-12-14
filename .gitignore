@@ -19,6 +19,7 @@ backups/*.db
 backend/training/datasets/
 backend/training/datasets_cache/
 backend/models/deepfake_model/
+backend/models/deepfake_v2_base/
 backend/models/phishing_heldout_test.json
 
 # OS & Editor

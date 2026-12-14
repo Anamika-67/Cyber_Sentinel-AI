@@ -166,6 +166,19 @@ def _is_ip_hostname(hostname: str) -> bool:
     return False
 
 
+def strip_url_scheme(raw_url: str) -> str:
+    """
+    Lowercase and strip leading http://, https://, and www. prefixes (plus trailing
+    slash) for ML vectorization so models learn genuine domain/path/query patterns
+    rather than dataset-specific scheme or www. collection artifacts.
+    """
+    cleaned = (raw_url or "").strip().lower()
+    cleaned = re.sub(r"^https?://", "", cleaned)
+    cleaned = re.sub(r"^www\.", "", cleaned)
+    cleaned = cleaned.rstrip("/")
+    return cleaned
+
+
 def normalize_url_for_parsing(raw_url: str) -> tuple[str, bool]:
     """
     Prepare a URL string for static urllib parsing without making any network calls.
@@ -183,13 +196,24 @@ def extract_url_features(raw_url: str) -> dict[str, Any]:
     """Extract static lexical and structural features from a URL string."""
     original = (raw_url or "").strip()
     parsed_input, had_scheme = normalize_url_for_parsing(original)
-    parsed = urlparse(parsed_input)
-
-    scheme = (parsed.scheme or "").lower()
-    netloc = parsed.netloc or ""
-    hostname = (parsed.hostname or "").lower()
-    path = parsed.path or ""
-    query = parsed.query or ""
+    try:
+        parsed = urlparse(parsed_input)
+        scheme = (parsed.scheme or "").lower()
+        netloc = parsed.netloc or ""
+        hostname = (parsed.hostname or "").lower()
+        path = parsed.path or ""
+        query = parsed.query or ""
+        try:
+            has_explicit_port = int(parsed.port is not None)
+        except ValueError:
+            has_explicit_port = 1  # Malformed explicit port is itself a strong anomaly
+    except ValueError:
+        scheme = ""
+        netloc = ""
+        hostname = ""
+        path = original
+        query = ""
+        has_explicit_port = 0
 
     url_len = len(original)
     host_len = len(hostname)
@@ -218,7 +242,6 @@ def extract_url_features(raw_url: str) -> dict[str, Any]:
 
     has_https = int(had_scheme and scheme == "https")
     has_http_only = int(had_scheme and scheme == "http")
-    has_explicit_port = int(parsed.port is not None)
 
     low_url = original.lower()
     matched_keywords = [kw for kw in URL_SUSPICIOUS_KEYWORDS if kw in low_url]
@@ -301,7 +324,7 @@ class UrlNumericFeatureTransformer(BaseEstimator, TransformerMixin):
     def transform(self, X: Iterable[str]) -> np.ndarray:
         rows = []
         for url in X:
-            feats = extract_url_features(str(url))["numeric"]
+            feats = extract_url_features(strip_url_scheme(str(url)))["numeric"]
             rows.append([float(feats[name]) for name in NUMERIC_FEATURE_NAMES])
         return np.asarray(rows, dtype=np.float64)
 
