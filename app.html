@@ -482,13 +482,6 @@
 
                   <label for="prof-grad-year">Graduation Year (Optional)</label>
                   <input type="text" id="prof-grad-year" placeholder="e.g., 2026" maxlength="10" />
-
-                  <div id="student-status-box" class="info-banner" style="margin-bottom:0.85rem;"></div>
-
-                  <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
-                    <button type="button" id="btn-student-submit" class="btn-outline btn-sm">Apply for 1-Month Student Pro Trial</button>
-                    <button type="button" id="btn-student-confirm-demo" class="btn btn-sm" style="display:none;">Complete Local Demo Verification</button>
-                  </div>
                 </div>
 
                 <button type="submit" id="btn-save-profile" class="btn">Save Profile Changes</button>
@@ -569,21 +562,6 @@
               <button type="button" class="btn-outline plan-select-btn" data-plan="Business" style="width:100%;">Choose Business</button>
             </div>
           </div>
-
-          <!-- STUDENT OFFER -->
-          <div class="card cream" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1.25rem;">
-            <div style="max-width:640px;">
-              <span class="eyebrow" style="margin-bottom:0.35rem;">Academic Offer</span>
-              <h3 style="margin-bottom:0.45rem;">One Month of Pro Access for Students.</h3>
-              <p style="font-size:0.9rem;">
-                Eligible students can apply using their university email address inside their Profile page.
-                Student verification operates as a transparent local demonstration workflow with trial
-                dates saved in SQLite.
-              </p>
-              <div id="plans-trial-status" style="margin-top:0.55rem; font-size:0.84rem; color:var(--earthy-brown);"></div>
-            </div>
-            <button type="button" class="btn" id="btn-go-student-apply">Apply with University Email</button>
-          </div>
         </section>
 
         <!-- 10. SETTINGS -->
@@ -633,12 +611,6 @@
 
               <div class="card">
                 <h3>Privacy &amp; Data</h3>
-                <p style="font-size:0.86rem; margin-bottom:0.85rem;">
-                  All scan inputs, uploaded images, and analysis reports are stored locally in
-                  <code>backend/data/cybersentinel.db</code>. Local SQLite storage is not encrypted
-                  at rest by default, and previously created backups in <code>backups/</code> may
-                  retain records deleted later.
-                </p>
                 <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
                   <button type="button" class="btn-outline btn-sm" data-jump="view-history">Manage Stored Scan History</button>
                   <button type="button" id="btn-clear-all-history" class="btn-danger btn-sm">Clear All Scan History</button>
