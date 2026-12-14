@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Security Workspace — CyberSentinel AI</title>
   <link rel="icon" type="image/jpeg" href="assets/icons/cybersentinel-logo.jpg" />
-  <link rel="stylesheet" href="css/style.css" />
-  <link rel="stylesheet" href="css/components.css" />
-  <link rel="stylesheet" href="css/dashboard.css" />
-  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/style.css?v=20261214b" />
+  <link rel="stylesheet" href="css/components.css?v=20261214b" />
+  <link rel="stylesheet" href="css/dashboard.css?v=20261214b" />
+  <link rel="stylesheet" href="css/responsive.css?v=20261214b" />
   <!-- Local offline libraries -->
   <script src="assets/vendor/chart.umd.min.js"></script>
   <script src="assets/vendor/cytoscape.min.js"></script>
@@ -439,7 +439,7 @@
               <div class="profile-banner" id="profile-banner-box">
                 <img id="profile-banner-img" class="profile-banner-img" alt="Profile background image" />
                 <div class="profile-banner-actions">
-                  <input type="file" id="profile-banner-quick-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" hidden />
+                  <input type="file" id="profile-banner-quick-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden />
                   <button type="button" id="btn-change-banner-quick" class="banner-action-btn" title="Upload background image">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
                     <span>Edit Background</span>
@@ -571,12 +571,13 @@
                   <span id="profile-banner-preview-label" class="banner-preview-placeholder">Default Sky-Blue Cover</span>
                 </div>
                 <form id="form-profile-banner">
-                  <label for="profile-banner-input">Upload / Change Background Cover (JPG or PNG, max 4 MB)</label>
-                  <input type="file" id="profile-banner-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" />
+                  <label for="profile-banner-input">Upload / Change Background Cover (JPG, PNG, or WEBP, max 8 MB)</label>
+                  <input type="file" id="profile-banner-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" />
                   <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
                     <button type="submit" id="btn-upload-banner" class="btn btn-sm">Upload Background</button>
                     <button type="button" id="btn-remove-banner" class="btn-outline btn-sm">Reset Default</button>
                   </div>
+                  <div id="banner-feedback" style="margin-top:0.65rem;"></div>
                 </form>
               </div>
 
@@ -789,13 +790,13 @@
     </div>
   </div>
 
-  <script src="js/api.js"></script>
-  <script src="js/sidebar.js"></script>
-  <script src="js/scanners.js"></script>
-  <script src="js/history.js"></script>
-  <script src="js/graph.js"></script>
-  <script src="js/profile.js"></script>
-  <script src="js/dashboard.js"></script>
-  <script src="js/router.js"></script>
+  <script src="js/api.js?v=20261214b"></script>
+  <script src="js/sidebar.js?v=20261214b"></script>
+  <script src="js/scanners.js?v=20261214b"></script>
+  <script src="js/history.js?v=20261214b"></script>
+  <script src="js/graph.js?v=20261214b"></script>
+  <script src="js/profile.js?v=20261214b"></script>
+  <script src="js/dashboard.js?v=20261214b"></script>
+  <script src="js/router.js?v=20261214b"></script>
 </body>
 </html>

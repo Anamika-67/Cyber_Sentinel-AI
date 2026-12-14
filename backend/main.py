@@ -246,7 +246,7 @@ def api_me(current_user: dict[str, Any] = Depends(auth.get_current_user)) -> dic
 ALLOWED_ACCOUNT_TYPES = {"Individual", "Student", "Business"}
 ALLOWED_PLANS = {"Free", "Pro", "Business"}
 MAX_PROFILE_PHOTO_BYTES = 2 * 1024 * 1024  # 2 MB
-MAX_PROFILE_BANNER_BYTES = 4 * 1024 * 1024  # 4 MB
+MAX_PROFILE_BANNER_BYTES = 8 * 1024 * 1024  # 8 MB
 
 
 @app.get("/api/profile")
@@ -345,18 +345,42 @@ async def api_upload_profile_banner(
     file: UploadFile = File(...),
     current_user: dict[str, Any] = Depends(auth.get_current_user),
 ) -> dict[str, Any]:
+    import io
+    from PIL import Image, UnidentifiedImageError
+    from .config import MAX_IMAGE_PIXELS
+
     safe_name = sanitize_filename(file.filename or "cover.jpg")
     banner_bytes = await file.read(MAX_PROFILE_BANNER_BYTES + 1)
+    if not banner_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded background file is empty.")
     if len(banner_bytes) > MAX_PROFILE_BANNER_BYTES:
         raise HTTPException(
             status_code=413,
-            detail="Background image must be 4 MB or smaller.",
+            detail="Background image must be 8 MB or smaller.",
         )
+
     valid, err_msg, mime = validate_image_upload(
         safe_name, banner_bytes, max_bytes=MAX_PROFILE_BANNER_BYTES
     )
     if not valid:
-        raise HTTPException(status_code=400, detail=err_msg)
+        # Also safely accept valid WEBP / re-encoded JPEG/PNG covers (e.g. web images saved as .jpg)
+        try:
+            Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+            with Image.open(io.BytesIO(banner_bytes)) as img:
+                fmt = (img.format or "").upper()
+                if fmt not in {"JPEG", "MPO", "PNG", "WEBP"}:
+                    raise HTTPException(status_code=400, detail=err_msg)
+                w, h = img.size
+                if w <= 0 or h <= 0 or (w * h) > MAX_IMAGE_PIXELS:
+                    raise HTTPException(status_code=400, detail="Image dimensions exceed safety limits.")
+                out = io.BytesIO()
+                img.convert("RGB").save(out, format="JPEG", quality=88)
+                banner_bytes = out.getvalue()
+                mime = "image/jpeg"
+        except HTTPException:
+            raise
+        except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+            raise HTTPException(status_code=400, detail=err_msg)
 
     database.save_user_profile_banner(current_user["user_id"], banner_bytes, mime)
     updated = database.get_user_by_id(current_user["user_id"])

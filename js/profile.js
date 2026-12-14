@@ -465,25 +465,49 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Helper to validate & upload profile cover/background image
   async function handleBannerUpload(file, keepEditMode) {
+    const showBannerStatus = (msg, isErr = false) => {
+      setFeedback("profile-feedback", msg, isErr);
+      setFeedback("banner-feedback", msg, isErr);
+    };
+
     if (!file) {
-      setFeedback("profile-feedback", "Please choose a JPG or PNG background image first.", true);
+      showBannerStatus("Please choose a JPG, PNG, or WEBP background image first.", true);
       return;
     }
-    if (!/\.(jpg|jpeg|png)$/i.test(file.name)) {
-      setFeedback("profile-feedback", "Background image must be JPG, JPEG, or PNG.", true);
+    if (!/\.(jpg|jpeg|png|webp)$/i.test(file.name)) {
+      showBannerStatus("Background image must be JPG, JPEG, PNG, or WEBP.", true);
       return;
     }
-    if (file.size > 4 * 1024 * 1024) {
-      setFeedback("profile-feedback", "Background image exceeds the 4 MB limit.", true);
+    if (file.size > 8 * 1024 * 1024) {
+      showBannerStatus("Background image exceeds the 8 MB limit.", true);
       return;
     }
-    const res = await CyberAPI.uploadProfileBanner(file);
-    if (res.error) {
-      setFeedback("profile-feedback", res.error, true);
-    } else {
-      setFeedback("profile-feedback", "Profile background image updated.");
-      await window.loadProfile(keepEditMode);
+    try {
+      const res = await CyberAPI.uploadProfileBanner(file);
+      if (res.error) {
+        showBannerStatus(res.error, true);
+      } else {
+        showBannerStatus("Profile background image updated!", false);
+        await window.loadProfile(keepEditMode);
+      }
+    } catch (err) {
+      showBannerStatus("Upload failed: " + (err?.message || "Unexpected error"), true);
     }
+  }
+
+  // Live preview when choosing a file in Edit Profile
+  const editBannerInput = document.getElementById("profile-banner-input");
+  if (editBannerInput) {
+    editBannerInput.addEventListener("change", () => {
+      const file = editBannerInput.files?.[0];
+      const previewImg = document.getElementById("profile-banner-preview-img");
+      const previewLbl = document.getElementById("profile-banner-preview-label");
+      if (file && previewImg) {
+        previewImg.src = URL.createObjectURL(file);
+        previewImg.classList.add("visible");
+        if (previewLbl) previewLbl.style.display = "none";
+      }
+    });
   }
 
   // LinkedIn-style quick "Edit Background" button directly on the cover banner
@@ -515,6 +539,7 @@ document.addEventListener("DOMContentLoaded", () => {
           setFeedback("profile-feedback", res.error, true);
         } else {
           setFeedback("profile-feedback", "Background image removed.");
+          setFeedback("banner-feedback", "");
           await window.loadProfile(false);
         }
       } finally {
@@ -550,8 +575,10 @@ document.addEventListener("DOMContentLoaded", () => {
       const res = await CyberAPI.deleteProfileBanner();
       if (res.error) {
         setFeedback("profile-feedback", res.error, true);
+        setFeedback("banner-feedback", res.error, true);
       } else {
         setFeedback("profile-feedback", "Background image reset to default.");
+        setFeedback("banner-feedback", "Background image reset to default.");
         await window.loadProfile(true);
       }
     });
