@@ -93,6 +93,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     views.forEach((v) => v.classList.toggle("active", v.id === targetViewId));
 
+    const isDetectorView =
+      targetViewId === "view-phishing" ||
+      targetViewId === "view-deepfake" ||
+      targetViewId === "view-url" ||
+      targetViewId === "view-email";
+    document.body.classList.toggle("detector-active", isDetectorView);
+
     // Highlight active sidebar main & sub buttons
     document.querySelectorAll(".nav-btn[data-view]").forEach((b) => {
       b.classList.toggle("active", b.dataset.view === targetViewId);

@@ -195,87 +195,115 @@
         </section>
 
         <!-- 2. PHISHING DETECTION -->
-        <section id="view-phishing" class="view">
-          <div class="page-intro">
+        <section id="view-phishing" class="view detector-view">
+          <div class="detector-heading">
+            <span class="detector-icon" aria-hidden="true">
+              <!-- Fishing hook with security shield -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2.5L5 5.5v5.3c0 4.6 3 8.5 7 10.2 4-1.7 7-5.6 7-10.2V5.5L12 2.5z" fill="rgba(255,255,255,0.14)"/>
+                <path d="M13.5 7.2v5.4a2.3 2.3 0 1 1-4.6 0c0-.7.3-1.3.8-1.7l1.2 1.1"/>
+                <circle cx="13.5" cy="6.6" r="0.9" fill="#FFFFFF" stroke="none"/>
+              </svg>
+            </span>
             <h2>Phishing Detection</h2>
-            <p>Submit suspicious messages or text to evaluate phishing indicators using TF-IDF and supervised machine learning.</p>
           </div>
-          <div class="card">
-            <div class="info-banner">
-              Submitted messages and complete analysis reports are stored locally in SQLite so you can reopen or delete them anytime in Scan History.
-            </div>
+
+          <div class="detector-panel">
             <form id="form-phishing">
               <label for="phish-sender">Sender Information (Optional)</label>
               <input type="text" id="phish-sender" placeholder="e.g., support@example-alert.xyz" maxlength="256" />
               <label for="phish-text">Suspicious Message or Text</label>
               <textarea id="phish-text" rows="6" placeholder="Paste the suspicious SMS, chat message, or email text here..." required></textarea>
-              <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+              <div class="detector-actions">
                 <button type="submit" id="btn-phishing" class="btn">Analyze Message</button>
                 <button type="button" class="btn-outline" data-jump="view-history">View History</button>
               </div>
+              <span class="detector-privacy-note">Submitted messages and reports are stored locally in your Scan History.</span>
             </form>
             <div id="res-phishing" class="scan-result"></div>
           </div>
         </section>
 
         <!-- 3. DEEPFAKE DETECTION -->
-        <section id="view-deepfake" class="view">
-          <div class="page-intro">
+        <section id="view-deepfake" class="view detector-view">
+          <div class="detector-heading">
+            <span class="detector-icon" aria-hidden="true">
+              <!-- Face scanning / facial recognition frame -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 8V5a1 1 0 0 1 1-1h3"/>
+                <path d="M20 8V5a1 1 0 0 0-1-1h-3"/>
+                <path d="M4 16v3a1 1 0 0 0 1 1h3"/>
+                <path d="M20 16v3a1 1 0 0 1-1 1h-3"/>
+                <circle cx="12" cy="10.2" r="3.1" fill="rgba(255,255,255,0.14)"/>
+                <path d="M7.8 17c.9-2 2.4-3 4.2-3s3.3 1 4.2 3"/>
+                <line x1="6.5" y1="11.5" x2="17.5" y2="11.5" stroke-dasharray="2 2"/>
+              </svg>
+            </span>
             <h2>Deepfake Detection</h2>
-            <p>Classify uploaded JPG, JPEG, or PNG images as likely real photographs or AI-generated images with genuine metadata and supporting forensic checks.</p>
           </div>
-          <div class="card">
-            <div class="info-banner">
-              <strong>Current Scope:</strong> Image-based authenticity classification only (JPG, JPEG, PNG — max 5 MB). Does not claim video deepfake, audio deepfake, or all facial manipulation detection. GPS EXIF coordinates are omitted from ordinary reports.
-            </div>
+
+          <div class="detector-panel">
             <form id="form-deepfake">
               <label for="deepfake-file">Upload Image (.jpg, .jpeg, .png &mdash; Max 5 MB)</label>
               <input type="file" id="deepfake-file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required />
               <div id="deepfake-preview-wrap" class="image-preview-box" style="display:none;">
                 <img id="deepfake-preview-img" alt="Selected image preview" />
               </div>
-              <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+              <div class="detector-actions">
                 <button type="submit" id="btn-deepfake" class="btn">Analyze Image</button>
                 <button type="button" class="btn-outline" data-jump="view-history">View History</button>
               </div>
+              <span class="detector-privacy-note">Uploaded images are stored locally for your Scan History; GPS metadata is excluded from reports.</span>
             </form>
             <div id="res-deepfake" class="scan-result"></div>
           </div>
         </section>
 
         <!-- 4. URL SCANNER -->
-        <section id="view-url" class="view">
-          <div class="page-intro">
+        <section id="view-url" class="view detector-view">
+          <div class="detector-heading">
+            <span class="detector-icon" aria-hidden="true">
+              <!-- Magnifying glass with website link -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="10.8" cy="10.8" r="6.8" fill="rgba(255,255,255,0.14)"/>
+                <line x1="15.8" y1="15.8" x2="20.5" y2="20.5"/>
+                <path d="M8.6 10.8a2 2 0 0 1 2-2h.9"/>
+                <path d="M13 10.8a2 2 0 0 1-2 2h-.9"/>
+                <line x1="9.6" y1="10.8" x2="12" y2="10.8"/>
+              </svg>
+            </span>
             <h2>URL Scanner</h2>
-            <p>Evaluate website links statically using lexical, structural, and machine-learning features before visiting them.</p>
           </div>
-          <div class="card">
-            <div class="info-banner">
-              Strictly static analysis: CyberSentinel AI never visits, opens, crawls, or downloads content from submitted URLs, and never treats HTTPS as proof that a website is safe.
-            </div>
+
+          <div class="detector-panel">
             <form id="form-url">
               <label for="url-target">Website URL</label>
               <input type="text" id="url-target" placeholder="e.g., https://example.com/login or http://192.168.1.10/verify" maxlength="2048" required />
-              <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+              <div class="detector-actions">
                 <button type="submit" id="btn-url" class="btn">Analyze URL</button>
                 <button type="button" class="btn-outline" data-jump="view-history">View History</button>
               </div>
+              <span class="detector-privacy-note">Static analysis only (never visits submitted links); scanned URLs are stored locally.</span>
             </form>
             <div id="res-url" class="scan-result"></div>
           </div>
         </section>
 
         <!-- 5. EMAIL ANALYZER -->
-        <section id="view-email" class="view">
-          <div class="page-intro">
+        <section id="view-email" class="view detector-view">
+          <div class="detector-heading">
+            <span class="detector-icon" aria-hidden="true">
+              <!-- Envelope with security shield -->
+              <svg viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 6.5h14a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 2 15.5V8a1.5 1.5 0 0 1 1.5-1.5z" fill="rgba(255,255,255,0.12)"/>
+                <polyline points="2.5 7.5 10.5 13 18.5 7.5"/>
+                <path d="M18.2 12.2l3.3 1.4v2.6c0 2.1-1.4 3.9-3.3 4.8-1.9-.9-3.3-2.7-3.3-4.8v-2.6l3.3-1.4z" fill="#1D4ED8" stroke="#FFFFFF"/>
+              </svg>
+            </span>
             <h2>Email Analyzer</h2>
-            <p>Inspect email headers, content, or uploaded .eml files for sender anomalies, reported authentication headers, attachments, and embedded links.</p>
           </div>
-          <div class="card">
-            <div class="info-banner">
-              Attachments are never executed and active HTML is never rendered. Reported SPF, DKIM, and DMARC header values are distinguished from live DNS or cryptographic verification.
-            </div>
 
+          <div class="detector-panel">
             <div class="sub-tabs">
               <button type="button" class="sub-tab active" data-email-tab="email-paste-panel">Paste Headers &amp; Content</button>
               <button type="button" class="sub-tab" data-email-tab="email-file-panel">Upload .eml File</button>
@@ -294,10 +322,11 @@
                 <input type="file" id="email-file" accept=".eml,message/rfc822" />
               </div>
 
-              <div style="display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center;">
+              <div class="detector-actions">
                 <button type="submit" id="btn-email" class="btn">Analyze Email</button>
                 <button type="button" class="btn-outline" data-jump="view-history">View History</button>
               </div>
+              <span class="detector-privacy-note">Submitted emails are stored locally in your Scan History; attachments are never executed.</span>
             </form>
             <div id="res-email" class="scan-result"></div>
           </div>
