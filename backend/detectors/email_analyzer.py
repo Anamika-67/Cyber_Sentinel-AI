@@ -12,14 +12,22 @@ verified cryptographic or DNS authentication results.
 
 from __future__ import annotations
 
+from collections import Counter
 import email
 import email.policy
 import re
+import threading
 import time
 from email.utils import parseaddr
 from html.parser import HTMLParser
+from pathlib import Path
 from typing import Any, Optional
 
+import joblib
+import numpy as np
+from scipy import sparse
+
+from backend.config import MODELS_DIR
 from backend.detectors.common import (
     clamp_risk_score,
     classify_risk_level,
@@ -29,6 +37,58 @@ from backend.detectors.common import (
 )
 from backend.detectors.phishing import analyze_phishing_text
 from backend.detectors.url_scanner import BRAND_KEYWORDS, analyze_url
+
+EMAIL_SPAM_MODEL_PATH: Path = MODELS_DIR / "email_spam_model.joblib"
+_spam_lock = threading.Lock()
+_cached_spam_artifact: Optional[dict[str, Any]] = None
+_cached_vocab_index: Optional[dict[str, int]] = None
+
+
+def load_email_spam_model(force_reload: bool = False) -> Optional[dict[str, Any]]:
+    """Load the serialized 3,000-word BoW Email Spam classifier once and reuse it."""
+    global _cached_spam_artifact, _cached_vocab_index
+    with _spam_lock:
+        if _cached_spam_artifact is not None and not force_reload:
+            return _cached_spam_artifact
+        if not EMAIL_SPAM_MODEL_PATH.exists():
+            return None
+        artifact = joblib.load(EMAIL_SPAM_MODEL_PATH)
+        vocab = artifact.get("vocabulary") or []
+        _cached_vocab_index = {w.lower(): idx for idx, w in enumerate(vocab)}
+        _cached_spam_artifact = artifact
+        return _cached_spam_artifact
+
+
+def predict_email_spam_score(text: str) -> tuple[Optional[float], int]:
+    """
+    Vectorize raw email text into the exact trained Bag-of-Words vocabulary from
+    `emails.csv` and return (spam_probability, matched_token_count).
+    """
+    artifact = load_email_spam_model()
+    if artifact is None or not _cached_vocab_index:
+        return None, 0
+    tokens = re.findall(r"[a-z]+", (text or "").lower())
+    if not tokens:
+        return None, 0
+    counts = Counter(tokens)
+    cols: list[int] = []
+    vals: list[float] = []
+    matched_total = 0
+    for tok, cnt in counts.items():
+        idx = _cached_vocab_index.get(tok)
+        if idx is not None:
+            cols.append(idx)
+            vals.append(float(cnt))
+            matched_total += cnt
+    if matched_total < 3:
+        return None, matched_total
+    vec = sparse.csr_matrix(
+        (vals, ([0] * len(cols), cols)),
+        shape=(1, len(_cached_vocab_index)),
+        dtype=np.float32,
+    )
+    proba = float(artifact["pipeline"].predict_proba(vec)[0, 1])
+    return round(proba, 4), matched_total
 
 RISKY_ATTACHMENT_EXTENSIONS = {
     ".exe",
@@ -293,7 +353,9 @@ def analyze_email(
     body_clean = parsed["body_text"].strip()
     combined_content = normalize_text(f"{subject_clean}\n{body_clean}")
 
-    # 1. Reuse Phishing Detection ML model on email content
+    # 1. Reuse Phishing Detection ML model + dedicated Email Spam BoW classifier on email content
+    email_spam_score: Optional[float] = None
+    spam_vocab_hits = 0
     if combined_content:
         phish_res = analyze_phishing_text(
             combined_content,
@@ -302,11 +364,18 @@ def analyze_email(
         phish_model_score = float(phish_res["model_score"])
         phish_model_name = phish_res["model_name"]
         phish_model_version = phish_res["model_version"]
+        email_spam_score, spam_vocab_hits = predict_email_spam_score(combined_content)
     else:
         phish_res = None
         phish_model_score = 0.5
         phish_model_name = "Header-Only Fallback"
         phish_model_version = "1.0.0"
+
+    # Blend phishing and dedicated email-spam probabilities cleanly
+    if email_spam_score is not None:
+        content_ml_score = 0.65 * phish_model_score + 0.35 * email_spam_score
+    else:
+        content_ml_score = phish_model_score
 
     # 2. Reuse static URL Scanner on embedded URLs (up to 8 unique links)
     url_analyses: list[dict[str, Any]] = []
@@ -416,13 +485,18 @@ def analyze_email(
         indicators.append("One or more embedded URLs classified as suspicious")
         header_risk_points += 5
 
+    if email_spam_score is not None and email_spam_score >= 0.65:
+        indicators.append(
+            f"Email spam classifier detected strong spam vocabulary patterns (score: {email_spam_score:.2f})"
+        )
+
     # Combined ML model score (kept separate from heuristic risk score)
     if url_analyses and any(u["model_score"] is not None for u in url_analyses):
         combined_model_score = round(
-            min(1.0, 0.72 * phish_model_score + 0.28 * max_url_score), 4
+            min(1.0, 0.72 * content_ml_score + 0.28 * max_url_score), 4
         )
     else:
-        combined_model_score = round(phish_model_score, 4)
+        combined_model_score = round(content_ml_score, 4)
 
     header_risk_points = min(35, header_risk_points)
 
@@ -483,9 +557,19 @@ def analyze_email(
         "reply_to_mismatch": reply_mismatch,
         "return_path_mismatch": return_mismatch,
         "phishing_model_score": round(phish_model_score, 4),
+        "email_spam_model_score": email_spam_score,
+        "email_spam_vocab_hits": spam_vocab_hits,
         "max_url_model_score": round(max_url_score, 4),
         "header_risk_adjustment": header_risk_points,
     }
+
+    spam_artifact = load_email_spam_model()
+    model_label = (
+        f"Email Pipeline ({phish_model_name} + {spam_artifact['model_name']} + URL Scanner)"
+        if spam_artifact is not None
+        else f"Email Pipeline ({phish_model_name} + URL Scanner)"
+    )
+    resolved_version = spam_artifact.get("model_version", phish_model_version) if spam_artifact else phish_model_version
 
     return {
         "module_type": "email",
@@ -503,12 +587,13 @@ def analyze_email(
         },
         "explanation": explanation,
         "scoring_policy": (
-            "Combined model score integrates the Phishing ML classifier (72% weight when URLs are present, "
-            "100% otherwise) and the maximum static URL ML score (28%). Risk score (0-100) combines the "
-            "scaled ML score with bounded header, authentication, and attachment signals (up to +35 points). "
-            "Reported SPF/DKIM/DMARC values are header observations only."
+            "Combined model score blends the Phishing ML classifier (65%) and dedicated Email Spam BoW "
+            "classifier (35%) for email content, weighted 72%/28% with the maximum static URL ML score "
+            "when links are present. Risk score (0-100) combines the scaled ML score with bounded header, "
+            "authentication, and attachment signals (up to +35 points). Reported SPF/DKIM/DMARC values "
+            "are header observations only."
         ),
-        "model_name": f"Email Pipeline ({phish_model_name} + URL Scanner)",
-        "model_version": phish_model_version,
+        "model_name": model_label,
+        "model_version": resolved_version,
         "analysis_duration": duration,
     }

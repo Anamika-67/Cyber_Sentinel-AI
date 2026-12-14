@@ -38,7 +38,7 @@ from backend.detectors.phishing import load_phishing_model
 
 DATASET_NAME = "Phishing_Email.csv (Independent Held-Out 15% Split)"
 DATASET_SOURCE = "Local dataset: backend/training/datasets/Phishing_Email.csv"
-MODEL_VERSION = "2.0.0"
+MODEL_VERSION = "2.1.0"
 MAX_EVAL_SAMPLES = 1500  # Independent unseen test emails evaluated through full Email Analyzer pipeline
 
 
@@ -199,7 +199,7 @@ def main() -> dict[str, Any]:
         f"Coverage: {coverage*100:.2f}%"
     )
 
-    model_name = f"Email Pipeline ({phish_artifact.get('model_name')} + URL Scanner)"
+    model_name = f"Email Pipeline ({phish_artifact.get('model_name')} + Email Spam SVM + URL Scanner)"
     database.save_model_metric(
         module_type="email",
         model_name=model_name,
