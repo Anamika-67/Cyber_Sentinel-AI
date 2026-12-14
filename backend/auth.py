@@ -57,7 +57,11 @@ class LoginRequest(BaseModel):
 
 
 def _client_key(request: Request, action: str) -> str:
-    host = request.client.host if request.client else "unknown"
+    forwarded = request.headers.get("x-forwarded-for", "").strip()
+    if forwarded:
+        host = forwarded.split(",")[0].strip() or "unknown"
+    else:
+        host = request.client.host if request.client else "unknown"
     return f"{action}:{host}"
 
 

@@ -1,4 +1,7 @@
-# CyberSentinel AI - Python Dependencies
+# CyberSentinel AI — Complete Python Dependencies (Local Dev + Production)
+# Install CPU-compatible PyTorch wheels automatically (avoids ~2.5 GB CUDA downloads)
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 # Core Web Framework
 fastapi>=0.115.0,<1.0.0
 uvicorn[standard]>=0.32.0,<1.0.0
@@ -11,23 +14,22 @@ python-dotenv>=1.0.1,<2.0.0
 PyJWT>=2.9.0,<3.0.0
 argon2-cffi>=23.1.0,<26.0.0
 
-# Machine Learning & Data Processing
-scikit-learn>=1.5.0,<2.0.0
+# Machine Learning & Data Processing (scikit-learn pinned for Joblib artifact parity)
+scikit-learn==1.10.0
 joblib>=1.4.0,<2.0.0
-numpy>=1.26.0,<3.0.0
+numpy>=2.0.0,<3.0.0
 scipy>=1.14.0,<2.0.0
 pandas>=2.2.0,<3.0.0
 
-# Deep Learning & Computer Vision (CPU compatible)
+# Deep Learning & Computer Vision (CPU-compatible + headless OpenCV)
 torch>=2.5.0,<3.0.0
-torchvision>=0.20.0,<1.0.0
 transformers>=4.46.0,<5.0.0
 safetensors>=0.4.5,<1.0.0
 huggingface-hub>=0.26.0,<1.0.0
 Pillow>=10.4.0,<12.0.0
 opencv-python-headless>=4.10.0,<5.0.0
 
-# Dataset Loading (for initial training/evaluation scripts)
+# Dataset Loading (offline/initial training scripts only; omitted in requirements-prod.txt)
 datasets>=3.0.0,<4.0.0
 pyarrow>=17.0.0,<21.0.0
 

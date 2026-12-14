@@ -25,10 +25,13 @@ from pydantic import BaseModel, Field
 
 from backend import auth, database, graph
 from backend.config import (
+    ENVIRONMENT,
+    IS_RAILWAY,
     MAX_EMAIL_UPLOAD_BYTES,
     MAX_IMAGE_UPLOAD_BYTES,
     MAX_TEXT_LENGTH,
     MAX_URL_LENGTH,
+    PRELOAD_DEEPFAKE_MODEL,
     PROJECT_ROOT,
 )
 from backend.detectors import deepfake, email_analyzer, phishing, url_scanner
@@ -47,13 +50,14 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(na
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize SQLite schema on startup without overwriting existing records."""
+    """Initialize SQLite schema on startup without overwriting existing records or retraining."""
     db_path = database.init_db()
-    logger.info("CyberSentinel AI database ready at %s", db_path)
-    # Warm up lightweight models if present (non-fatal if not yet trained)
+    logger.info("CyberSentinel AI database ready at %s (env=%s)", db_path, ENVIRONMENT)
+    # Preload lightweight scikit-learn Joblib models (<15 MB RAM, <1s startup)
     for loader_name, loader in (
         ("phishing", phishing.load_phishing_model),
         ("url", url_scanner.load_url_model),
+        ("email_spam", email_analyzer.load_email_spam_model),
     ):
         try:
             loader()
@@ -62,29 +66,49 @@ async def lifespan(_app: FastAPI):
             logger.warning("%s model not found yet; run training scripts before scanning.", loader_name)
         except Exception as exc:
             logger.warning("Could not pre-load %s model: %s", loader_name, exc)
+
+    # Optionally preload SigLIP deepfake model when PRELOAD_DEEPFAKE_MODEL=1;
+    # otherwise lazy-load on first Deepfake scan for fast Railway healthchecks & lower idle RAM.
+    if PRELOAD_DEEPFAKE_MODEL:
+        try:
+            deepfake.load_deepfake_model()
+            logger.info("Pre-loaded deepfake vision model into memory.")
+        except Exception as exc:
+            logger.warning("Could not pre-load deepfake model: %s", exc)
     yield
 
 
 app = FastAPI(
     title="CyberSentinel AI",
     description=(
-        "Local defensive cybersecurity detection platform with four AI/ML detection modules "
+        "Defensive cybersecurity detection platform with four AI/ML detection modules "
         "(Phishing Detection, Deepfake Detection, URL Scanner, Email Analyzer), persistent "
-        "SQLite storage, and a database-driven Knowledge Graph."
+        "SQLite storage, and four independent database-driven Knowledge Graphs."
     ),
-    version="1.0.0",
+    version="2.1.0",
     lifespan=lifespan,
 )
 
 
 @app.middleware("http")
 async def add_security_headers(request: Request, call_next):
-    """Attach basic defensive HTTP security headers to every response."""
+    """Attach defensive HTTP security headers to every response."""
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
     return response
+
+
+@app.exception_handler(Exception)
+async def safe_unhandled_exception_handler(_request: Request, exc: Exception):
+    """Never expose raw Python tracebacks or internal filesystem paths in API responses."""
+    logger.exception("Unhandled application error: %s", exc)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "An internal server error occurred while processing your request."},
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -139,9 +163,10 @@ class StudentTrialRequest(BaseModel):
 # System Endpoints
 # ---------------------------------------------------------------------------
 
+@app.get("/health", include_in_schema=False)
 @app.get("/api/health")
-def health_check() -> dict[str, Any]:
-    """Verify server and SQLite database connectivity."""
+def health_check(response: Response) -> dict[str, Any]:
+    """Verify server and persistent SQLite database connectivity (used by Railway healthcheck)."""
     try:
         with database.db_session() as conn:
             conn.execute("SELECT 1").fetchone()
@@ -149,9 +174,13 @@ def health_check() -> dict[str, Any]:
     except Exception:
         db_ok = False
 
+    if not db_ok:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+
     return {
         "status": "ok" if db_ok else "degraded",
         "service": "CyberSentinel AI",
+        "environment": "railway" if IS_RAILWAY else ENVIRONMENT,
         "database": "connected" if db_ok else "error",
         "timestamp": database.utc_now_iso(),
     }
@@ -159,26 +188,41 @@ def health_check() -> dict[str, Any]:
 
 @app.get("/api/models/status")
 def models_status() -> dict[str, Any]:
-    """Report readiness and metadata for each detection module's model."""
+    """Report readiness, memory status, and metadata for all four detection modules."""
     phish_st = phishing.get_phishing_model_status()
     url_st = url_scanner.get_url_model_status()
     deep_st = deepfake.get_deepfake_model_status()
+    spam_art = email_analyzer.load_email_spam_model()
     email_ready = bool(phish_st["ready"] and url_st["ready"])
+
+    email_model_name = None
+    if email_ready:
+        if spam_art is not None:
+            email_model_name = (
+                f"Email Pipeline ({phish_st.get('model_name')} + "
+                f"{spam_art.get('model_name')} + {url_st.get('model_name')})"
+            )
+        else:
+            email_model_name = f"Email Pipeline ({phish_st.get('model_name')} + {url_st.get('model_name')})"
 
     return {
         "modules": {
             "phishing": phish_st,
-            "deepfake": deep_st,
+            "deepfake": {
+                **deep_st,
+                "loaded_in_memory": deepfake._cached_model is not None,
+            },
             "url": url_st,
             "email": {
                 "module": "email",
                 "ready": email_ready,
-                "model_name": (
-                    f"Email Pipeline ({phish_st.get('model_name')} + {url_st.get('model_name')})"
-                    if email_ready
-                    else None
-                ),
-                "model_version": phish_st.get("model_version") if email_ready else None,
+                "spam_classifier_ready": spam_art is not None,
+                "model_name": email_model_name,
+                "model_version": (
+                    spam_art.get("model_version", phish_st.get("model_version"))
+                    if spam_art is not None
+                    else phish_st.get("model_version")
+                ) if email_ready else None,
                 "error": None if email_ready else "Requires phishing and URL models to be ready.",
             },
         },
@@ -1095,6 +1139,30 @@ def api_graph(
     return graph.build_user_knowledge_graph(
         current_user["user_id"],
         module_type=module,
+        risk_level=risk_level,
+        scan_id=scan_id,
+        limit=limit,
+    )
+
+
+@app.get("/api/graph/{module_type}")
+def api_graph_by_module(
+    module_type: str,
+    risk_level: Optional[str] = Query(default=None),
+    scan_id: Optional[int] = Query(default=None),
+    limit: int = Query(default=12, ge=1, le=30),
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    """Return an independent Knowledge Graph scoped strictly to one detection module."""
+    clean_mod = module_type.strip().lower()
+    if clean_mod not in {"phishing", "deepfake", "url", "email"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Module must be one of: phishing, deepfake, url, email.",
+        )
+    return graph.build_user_knowledge_graph(
+        current_user["user_id"],
+        module_type=clean_mod,
         risk_level=risk_level,
         scan_id=scan_id,
         limit=limit,

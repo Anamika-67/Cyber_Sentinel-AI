@@ -33,7 +33,7 @@ import torch
 from PIL import ExifTags, Image
 from transformers import AutoImageProcessor, AutoModelForImageClassification
 
-from backend.config import HF_OFFLINE_MODE, MAX_IMAGE_PIXELS, MODELS_DIR
+from backend.config import HF_OFFLINE_MODE, MAX_IMAGE_PIXELS, MODELS_DIR, TORCH_NUM_THREADS
 from backend.detectors.common import clamp_risk_score, classify_risk_level
 from backend.security import compute_sha256
 
@@ -87,6 +87,7 @@ def load_deepfake_model(force_reload: bool = False) -> tuple[Any, Any, dict[str,
                 "Run backend/training/evaluate_deepfake.py first to download and verify the model."
             )
 
+        torch.set_num_threads(TORCH_NUM_THREADS)
         meta = json.loads(DEEPFAKE_META_PATH.read_text(encoding="utf-8"))
         processor = AutoImageProcessor.from_pretrained(
             str(DEEPFAKE_MODEL_DIR),

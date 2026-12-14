@@ -64,7 +64,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const statusPill = document.getElementById("api-status-pill");
   const health = await CyberAPI.health();
   if (health && health.status === "ok") {
-    statusPill.textContent = "Local Server Online";
+    statusPill.textContent = "Server Online";
     statusPill.classList.remove("offline");
   } else {
     statusPill.textContent = "Server Issue";

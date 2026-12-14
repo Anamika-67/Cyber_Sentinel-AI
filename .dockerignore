@@ -1,0 +1,35 @@
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Version control & local secrets
+.git/
+.gitignore
+.env
+.env.*
+!.env.example
+
+# Local SQLite databases & backups (Railway uses persistent /data volume)
+backend/data/*.db
+backend/data/*.db-wal
+backend/data/*.db-shm
+backups/
+
+# Training datasets, temporary evaluation dumps & unused staging backbones
+backend/training/datasets/
+backend/training/datasets_cache/
+backend/models/deepfake_v2_base/
+backend/models/phishing_heldout_test.json
+backend/models/phishing_test_hashes.json
+
+# Windows helper scripts & editor/OS files
+setup.bat
+run.bat
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

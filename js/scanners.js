@@ -25,7 +25,7 @@ function buildDetailedReportHtml(res, options = {}) {
   let html = "";
 
   if (!options.isModal && res.scan_id && res.analysis_status === "completed") {
-    html += `<div class="success-banner">Analysis report saved to local SQLite history (Scan #${escapeHtml(res.scan_id)}).</div>`;
+    html += `<div class="success-banner">Analysis report saved to your persistent Scan History (Scan #${escapeHtml(res.scan_id)}).</div>`;
   }
 
   html += `

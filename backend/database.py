@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Generator, Optional
 
-from backend.config import DEFAULT_DB_PATH
+from backend.config import DEFAULT_DB_PATH, MODELS_DIR
 
 
 def utc_now_iso() -> str:
@@ -28,8 +28,8 @@ def utc_now_iso() -> str:
 
 
 def get_db_path() -> Path:
-    """Resolve current database path (supports CYBERSENTINEL_DB_PATH override for tests)."""
-    override = os.getenv("CYBERSENTINEL_DB_PATH")
+    """Resolve current database path (supports DATABASE_PATH or CYBERSENTINEL_DB_PATH overrides)."""
+    override = (os.getenv("DATABASE_PATH") or os.getenv("CYBERSENTINEL_DB_PATH") or "").strip()
     if override:
         p = Path(override)
         return p if p.is_absolute() else (Path.cwd() / p)
@@ -168,6 +168,54 @@ def _migrate_users_table(conn: sqlite3.Connection) -> None:
             conn.execute(f"ALTER TABLE users ADD COLUMN {col_name} {col_def};")
 
 
+def _seed_evaluated_metrics_if_empty(conn: sqlite3.Connection) -> None:
+    """
+    On first boot with a brand-new persistent volume (e.g. Railway /data/cybersentinel.db),
+    seed model_metrics from the genuinely evaluated offline snapshot `evaluated_metrics.json`
+    ONLY when model_metrics is empty. Never overwrites existing records or retrains models.
+    """
+    count = conn.execute("SELECT COUNT(*) FROM model_metrics").fetchone()[0]
+    if count > 0:
+        return
+    seed_file = MODELS_DIR / "evaluated_metrics.json"
+    if not seed_file.exists():
+        return
+    try:
+        items = json.loads(seed_file.read_text(encoding="utf-8"))
+        if not isinstance(items, list):
+            return
+        for m in items:
+            cm = m.get("confusion_matrix")
+            cm_str = cm if isinstance(cm, str) else json.dumps(cm or {}, ensure_ascii=False)
+            conn.execute(
+                """
+                INSERT INTO model_metrics (
+                    module_type, model_name, model_version, dataset_name, dataset_source,
+                    accuracy, precision, recall, f1_score, false_positive_rate,
+                    false_negative_rate, confusion_matrix, evaluation_date
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    m["module_type"],
+                    m["model_name"],
+                    m["model_version"],
+                    m["dataset_name"],
+                    m["dataset_source"],
+                    float(m["accuracy"]),
+                    float(m["precision"]),
+                    float(m["recall"]),
+                    float(m["f1_score"]),
+                    float(m["false_positive_rate"]),
+                    float(m["false_negative_rate"]),
+                    cm_str,
+                    m.get("evaluation_date") or utc_now_iso(),
+                ),
+            )
+    except Exception:
+        pass
+
+
 def init_db(db_path: Optional[Path] = None) -> Path:
     """
     Initialize all tables and indexes if they do not exist, and run safe
@@ -177,6 +225,7 @@ def init_db(db_path: Optional[Path] = None) -> Path:
     with db_session(path) as conn:
         conn.executescript(SCHEMA_SQL)
         _migrate_users_table(conn)
+        _seed_evaluated_metrics_if_empty(conn)
         conn.commit()
     return path
 

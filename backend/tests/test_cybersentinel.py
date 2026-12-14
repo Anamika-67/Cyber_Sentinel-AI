@@ -585,3 +585,60 @@ def test_profile_student_trial_plans_activity_and_settings(client: TestClient) -
     assert cleared.json()["deleted_count"] >= 1
     assert client.get("/api/history", headers=headers).json()["count"] == 0
 
+
+def test_railway_production_readiness_and_four_graphs(client: TestClient) -> None:
+    auth_rate_limiter.reset()
+
+    # 1. Health aliases & security headers
+    h1 = client.get("/api/health")
+    h2 = client.get("/health")
+    assert h1.status_code == 200 and h2.status_code == 200
+    assert h1.json()["status"] == "ok"
+    assert h1.headers.get("x-content-type-options") == "nosniff"
+    assert h1.headers.get("x-frame-options") == "DENY"
+    assert h1.headers.get("permissions-policy") is not None
+
+    # 2. Automatic evaluated_metrics.json seeding on fresh SQLite volume DB
+    metrics_resp = client.get("/api/models/metrics")
+    assert metrics_resp.status_code == 200
+    metrics_list = metrics_resp.json()["metrics"]
+    assert len(metrics_list) == 4
+    by_mod = {m["module_type"]: m for m in metrics_list}
+    for mod in ("phishing", "deepfake", "url", "email"):
+        assert mod in by_mod
+        assert by_mod[mod]["accuracy"] >= 0.88
+
+    # 3. Model status reports all four modules + spam classifier ready
+    st = client.get("/api/models/status").json()
+    assert st["all_ready"] is True
+    assert st["modules"]["email"]["spam_classifier_ready"] is True
+
+    # 4. Run 1 scan per module and verify ALL FOUR independent Knowledge Graphs
+    reg = client.post(
+        "/api/auth/register",
+        json={"name": "Cloud Tester", "email": "cloud@test.local", "password": "CloudPassword123"},
+    )
+    assert reg.status_code == 201
+    headers = _auth_header(reg.json()["token"])
+
+    assert client.post("/api/scan/phishing", headers=headers, json={"text": "Urgent: verify your password now at http://evil.xyz"}).status_code == 200
+    assert client.post("/api/scan/deepfake", headers=headers, files={"file": ("t.png", _make_png_bytes(), "image/png")}).status_code == 200
+    assert client.post("/api/scan/url", headers=headers, json={"url": "https://www.google.com"}).status_code == 200
+    assert client.post("/api/scan/email", headers=headers, json={"headers": "From: a@b.com\nSubject: Hi", "body": "Hello team, meeting at 3pm."}).status_code == 200
+
+    for mod in ("phishing", "deepfake", "url", "email"):
+        g = client.get(f"/api/graph/{mod}", headers=headers)
+        assert g.status_code == 200
+        gdata = g.json()
+        assert gdata["empty"] is False
+        assert gdata["stats"]["scan_count"] == 1
+        node_ids = {n["data"]["id"] for n in gdata["nodes"]}
+        assert f"module_{mod}" in node_ids
+        # Ensure strict independence: no other module node leaks into this module's graph
+        for other in ("phishing", "deepfake", "url", "email"):
+            if other != mod:
+                assert f"module_{other}" not in node_ids
+
+    assert client.get("/api/graph/invalid_module", headers=headers).status_code == 400
+
+

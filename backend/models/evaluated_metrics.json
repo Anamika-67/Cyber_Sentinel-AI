@@ -1,0 +1,220 @@
+[
+  {
+    "metric_id": 11,
+    "module_type": "deepfake",
+    "model_name": "Ateeqq/ai-vs-human-image-detector",
+    "model_version": "60e824069169",
+    "dataset_name": "Parveshiiii/AI-vs-Real (train split)",
+    "dataset_source": "https://huggingface.co/datasets/Parveshiiii/AI-vs-Real",
+    "accuracy": 0.93,
+    "precision": 0.8981,
+    "recall": 0.97,
+    "f1_score": 0.9327,
+    "false_positive_rate": 0.11,
+    "false_negative_rate": 0.03,
+    "confusion_matrix": {
+      "matrix": [
+        [
+          89,
+          11
+        ],
+        [
+          3,
+          97
+        ]
+      ],
+      "tn": 89,
+      "fp": 11,
+      "fn": 3,
+      "tp": 97,
+      "total_test_samples": 200,
+      "uncertain_band": [
+        0.4,
+        0.6
+      ],
+      "prediction_coverage": 0.97
+    },
+    "evaluation_date": "2026-12-14T18:39:43Z"
+  },
+  {
+    "metric_id": 13,
+    "module_type": "email",
+    "model_name": "Email Pipeline (TF-IDF + Calibrated Linear SVM (C=1.0) + Email Spam SVM + URL Scanner)",
+    "model_version": "2.1.0",
+    "dataset_name": "Phishing_Email.csv (Held-Out 15% Email Test Split) (Held-Out Independent Test)",
+    "dataset_source": "Local dataset: backend/training/datasets/Phishing_Email.csv",
+    "accuracy": 0.9593,
+    "precision": 0.9928,
+    "recall": 0.9253,
+    "f1_score": 0.9579,
+    "false_positive_rate": 0.0067,
+    "false_negative_rate": 0.0747,
+    "confusion_matrix": {
+      "matrix": [
+        [
+          745,
+          5
+        ],
+        [
+          56,
+          694
+        ]
+      ],
+      "tn": 745,
+      "fp": 5,
+      "fn": 56,
+      "tp": 694,
+      "total_test_samples": 1500,
+      "uncertain_count": 0,
+      "prediction_coverage": 1.0,
+      "decided_only_accuracy": 0.9593,
+      "uncertain_handling": "Full end-to-end email pipeline evaluated across all samples; uncertain outputs tracked via prediction_coverage."
+    },
+    "evaluation_date": "2026-12-14T19:15:25Z"
+  },
+  {
+    "metric_id": 5,
+    "module_type": "phishing",
+    "model_name": "TF-IDF + Calibrated Linear SVM (C=1.0)",
+    "model_version": "2.0.0",
+    "dataset_name": "Phishing_Email.csv + Dataset_5971.csv (Email & SMS Phishing)",
+    "dataset_source": "Local datasets: Phishing_Email.csv & sms_phishing/Dataset_5971.csv",
+    "accuracy": 0.9783,
+    "precision": 0.9705,
+    "recall": 0.9619,
+    "f1_score": 0.9662,
+    "false_positive_rate": 0.0139,
+    "false_negative_rate": 0.0381,
+    "confusion_matrix": {
+      "matrix": [
+        [
+          2339,
+          33
+        ],
+        [
+          43,
+          1086
+        ]
+      ],
+      "tn": 2339,
+      "fp": 33,
+      "fn": 43,
+      "tp": 1086,
+      "pr_auc": 0.9924,
+      "total_test_samples": 3501,
+      "uncertain_band": [
+        0.45,
+        0.55
+      ],
+      "uncertain_count": 22,
+      "prediction_coverage": 0.9937,
+      "decided_only_accuracy": 0.9813,
+      "slice_analysis": {
+        "channel_email": {
+          "count": 2627,
+          "accuracy": 0.9787,
+          "precision": 0.9793,
+          "recall": 0.9633,
+          "f1": 0.9712,
+          "fpr": 0.0121,
+          "fnr": 0.0367
+        },
+        "channel_sms": {
+          "count": 874,
+          "accuracy": 0.9771,
+          "precision": 0.9161,
+          "recall": 0.953,
+          "f1": 0.9342,
+          "fpr": 0.0179,
+          "fnr": 0.047
+        },
+        "short_msgs_lt_50w": {
+          "count": 1217,
+          "accuracy": 0.968,
+          "f1": 0.93
+        },
+        "medium_msgs_50_250w": {
+          "count": 1338,
+          "accuracy": 0.9821,
+          "f1": 0.9774
+        },
+        "long_msgs_gt_250w": {
+          "count": 946,
+          "accuracy": 0.9863,
+          "f1": 0.9793
+        },
+        "with_embedded_urls": {
+          "count": 663,
+          "accuracy": 0.9819,
+          "f1": 0.9623
+        },
+        "without_embedded_urls": {
+          "count": 2838,
+          "accuracy": 0.9774,
+          "f1": 0.9668
+        }
+      },
+      "uncertain_handling": "Standard metrics are computed across 100% of test samples using threshold 0.50; borderline [0.45, 0.55] samples are also tracked separately as prediction_coverage."
+    },
+    "evaluation_date": "2026-12-14T17:34:05Z"
+  },
+  {
+    "metric_id": 12,
+    "module_type": "url",
+    "model_name": "Logistic Regression (Lexical + Char TF-IDF, C=4.0)",
+    "model_version": "2.0.0",
+    "dataset_name": "malicious_phish.csv (Provided Malicious URLs Dataset \u2014 651k Corpus)",
+    "dataset_source": "Local dataset: backend/training/datasets/malicious_urls/malicious_phish.csv",
+    "accuracy": 0.9103,
+    "precision": 0.8531,
+    "recall": 0.878,
+    "f1_score": 0.8654,
+    "false_positive_rate": 0.0739,
+    "false_negative_rate": 0.122,
+    "confusion_matrix": {
+      "matrix": [
+        [
+          11198,
+          893
+        ],
+        [
+          721,
+          5188
+        ]
+      ],
+      "tn": 11198,
+      "fp": 893,
+      "fn": 721,
+      "tp": 5188,
+      "pr_auc": 0.9468,
+      "total_test_samples": 18000,
+      "uncertain_band": [
+        0.45,
+        0.55
+      ],
+      "uncertain_count": 522,
+      "prediction_coverage": 0.971,
+      "decided_only_accuracy": 0.9216,
+      "subtype_slices": {
+        "benign": {
+          "count": 12091,
+          "accuracy": 0.9261
+        },
+        "defacement": {
+          "count": 2726,
+          "accuracy": 0.9839
+        },
+        "malware": {
+          "count": 675,
+          "accuracy": 0.957
+        },
+        "phishing": {
+          "count": 2508,
+          "accuracy": 0.7416
+        }
+      },
+      "uncertain_handling": "Standard metrics are computed across 100% of test URLs using threshold 0.50; borderline [0.45, 0.55] samples are also tracked separately as prediction_coverage."
+    },
+    "evaluation_date": "2026-12-14T19:03:56Z"
+  }
+]

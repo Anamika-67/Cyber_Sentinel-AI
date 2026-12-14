@@ -771,7 +771,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else {
           setFeedback(
             "privacy-feedback",
-            `Deleted ${res.deleted_count ?? 0} scan record(s) from your local SQLite history.`
+            `Deleted ${res.deleted_count ?? 0} scan record(s) from your stored Scan History.`
           );
           if (window.loadRecentActivity) window.loadRecentActivity();
           if (window.loadDashboard) window.loadDashboard();

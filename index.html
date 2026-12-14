@@ -564,11 +564,11 @@
 
       const legalTexts = {
         privacy: {
-          title: "Privacy Policy (Local Academic Deployment)",
+          title: "Privacy Policy (Cloud Hosting Notice)",
           html: `
-            <p style="margin-bottom:0.75rem;">CyberSentinel AI operates locally on your machine using a SQLite database (<code>backend/data/cybersentinel.db</code>). No submitted messages, URLs, emails, or images are sent to external paid APIs or cloud services during analysis.</p>
-            <p style="margin-bottom:0.75rem;">Passwords are stored as salted Argon2 hashes. Uploaded images for Deepfake Detection have GPS EXIF coordinates excluded from ordinary analysis reports.</p>
-            <p><strong>Important Notice:</strong> Local SQLite storage is not encrypted at rest by default, and previously created backup files inside <code>backups/</code> may retain records deleted after the backup was created. You may delete individual scans or clear all scan history from Settings at any time.</p>
+            <p style="margin-bottom:0.75rem;">When hosted on Railway cloud infrastructure, submitted messages, URLs, emails, uploaded images, and analysis reports are processed on the CyberSentinel AI cloud server and stored persistently per user account in a server-side SQLite database (mounted on a persistent volume at <code>/data/cybersentinel.db</code>) rather than exclusively on your personal device.</p>
+            <p style="margin-bottom:0.75rem;">Detection models execute directly on the CyberSentinel AI application server without sending your submitted content to third-party paid AI APIs. Passwords are stored as salted Argon2 hashes, and GPS EXIF coordinates are excluded from ordinary Deepfake Detection reports.</p>
+            <p><strong>Important Notice:</strong> Avoid uploading highly confidential or regulated personal data to an academic demonstration deployment. You can delete individual scan records or clear all scan history from Settings at any time.</p>
           `,
         },
         terms: {
