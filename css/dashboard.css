@@ -752,8 +752,13 @@ body.detector-active .workspace {
   margin-bottom: 0.4rem;
 }
 
+.detector-panel h3 {
+  color: #17365D;
+}
+
 .detector-panel input[type="text"],
 .detector-panel input[type="email"],
+.detector-panel input[type="date"],
 .detector-panel input[type="file"],
 .detector-panel textarea,
 .detector-panel select {
@@ -842,6 +847,30 @@ body.detector-active .workspace {
   background: #EDF6FF;
   border-color: #2563EB;
   color: #1D4ED8;
+}
+
+.detector-panel .btn-danger {
+  background: #FFFFFF;
+  color: #B91C1C;
+  border: 1px solid rgba(185, 28, 28, 0.45);
+}
+
+.detector-panel .btn-danger:hover:not(:disabled) {
+  background: #B91C1C;
+  color: #FFFFFF;
+  border-color: #B91C1C;
+}
+
+.detector-panel .empty-state {
+  background: #EDF6FF;
+  border: 1px dashed #93BDF2;
+  color: #4F6B8E;
+}
+
+.detector-panel .tag-module {
+  background: rgba(37, 99, 235, 0.12);
+  color: #1D4ED8;
+  border-color: #A5C8F5;
 }
 
 .detector-privacy-note {

@@ -97,7 +97,8 @@ document.addEventListener("DOMContentLoaded", async () => {
       targetViewId === "view-phishing" ||
       targetViewId === "view-deepfake" ||
       targetViewId === "view-url" ||
-      targetViewId === "view-email";
+      targetViewId === "view-email" ||
+      targetViewId === "view-history";
     document.body.classList.toggle("detector-active", isDetectorView);
 
     // Highlight active sidebar main & sub buttons
