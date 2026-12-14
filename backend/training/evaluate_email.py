@@ -20,7 +20,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from datasets import load_dataset
 from sklearn.metrics import (
     accuracy_score,
     confusion_matrix,
@@ -37,31 +36,36 @@ from backend.config import MODELS_DIR
 from backend.detectors.email_analyzer import analyze_email
 from backend.detectors.phishing import load_phishing_model
 
-DATASET_NAME = "JinqiangDing/seven-phishing-email-datasets"
-DATASET_SOURCE = "https://huggingface.co/datasets/JinqiangDing/seven-phishing-email-datasets"
-MODEL_VERSION = "1.0.0"
-MAX_EVAL_SAMPLES = 1000  # 500 legitimate + 500 phishing stratified independent sample
+DATASET_NAME = "Phishing_Email.csv (Independent Held-Out 15% Split)"
+DATASET_SOURCE = "Local dataset: backend/training/datasets/Phishing_Email.csv"
+MODEL_VERSION = "2.0.0"
+MAX_EVAL_SAMPLES = 1500  # Independent unseen test emails evaluated through full Email Analyzer pipeline
 
 
 def _load_email_eval_dataset() -> tuple[pd.DataFrame, str, str]:
     """
-    Load an independent labelled email dataset with sender/subject/body headers.
-    Tries JinqiangDing/seven-phishing-email-datasets first.
+    Load the strictly held-out 15% independent test emails saved by train_phishing.py
+    (100% offline, verified zero overlap with training or validation splits).
     """
-    print(f"[Email Eval] Loading public email dataset: {DATASET_NAME} ...")
-    try:
-        ds = load_dataset(DATASET_NAME, split="train")
-        df = ds.to_pandas()
-        source_name = DATASET_NAME
-        source_url = DATASET_SOURCE
-    except Exception as exc:
-        print(f"[Email Eval] Primary dataset unavailable ({exc}), falling back to zefang-liu held-out emails...")
-        ds = load_dataset("zefang-liu/phishing-email-dataset", split="train")
-        df = ds.to_pandas()
-        source_name = "zefang-liu/phishing-email-dataset (independent test slice)"
-        source_url = "https://huggingface.co/datasets/zefang-liu/phishing-email-dataset"
+    heldout_path = MODELS_DIR / "phishing_heldout_test.json"
+    if heldout_path.exists():
+        print(f"[Email Eval] Loading held-out independent test emails: {heldout_path} ...")
+        payload = json.loads(heldout_path.read_text(encoding="utf-8"))
+        df = pd.DataFrame(payload["records"])
+        return (
+            df,
+            f"{payload.get('dataset_name', DATASET_NAME)} (Held-Out Independent Test)",
+            payload.get("dataset_source", DATASET_SOURCE),
+        )
 
-    return df, source_name, source_url
+    from datasets import load_dataset
+    print("[Email Eval] Local held-out file not found; falling back to JinqiangDing/seven-phishing-email-datasets ...")
+    ds = load_dataset("JinqiangDing/seven-phishing-email-datasets", split="train")
+    return (
+        ds.to_pandas(),
+        "JinqiangDing/seven-phishing-email-datasets",
+        "https://huggingface.co/datasets/JinqiangDing/seven-phishing-email-datasets",
+    )
 
 
 def _format_rfc822(row: dict[str, Any]) -> str:

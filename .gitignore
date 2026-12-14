@@ -16,8 +16,10 @@ backend/data/*.db-shm
 backups/*.db
 
 # Downloaded Training Datasets & Large Model Cache
+backend/training/datasets/
 backend/training/datasets_cache/
 backend/models/deepfake_model/
+backend/models/phishing_heldout_test.json
 
 # OS & Editor
 .DS_Store
