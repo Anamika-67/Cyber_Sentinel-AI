@@ -52,34 +52,47 @@ function renderStudentStatusBox(profile) {
   }
 }
 
+function setProfileEditMode(isEditing) {
+  const viewMode = document.getElementById("profile-view-mode");
+  const editMode = document.getElementById("profile-edit-mode");
+  if (viewMode) viewMode.style.display = isEditing ? "none" : "block";
+  if (editMode) editMode.style.display = isEditing ? "block" : "none";
+}
+
 async function renderProfileAvatar(profile) {
-  const slot = document.getElementById("profile-avatar-preview");
-  if (!slot) return;
+  const slots = [
+    document.getElementById("profile-view-avatar"),
+    document.getElementById("profile-avatar-preview"),
+  ].filter(Boolean);
+  if (!slots.length) return;
+
   if (profileAvatarBlobUrl) {
     URL.revokeObjectURL(profileAvatarBlobUrl);
     profileAvatarBlobUrl = null;
   }
   const initials = getUserInitials(profile?.name, profile?.email);
-  slot.textContent = initials;
+  slots.forEach((s) => { s.textContent = initials; });
 
   if (profile && profile.has_profile_photo) {
     try {
       const blob = await CyberAPI.fetchProfilePhotoBlob();
       if (blob) {
         profileAvatarBlobUrl = URL.createObjectURL(blob);
-        slot.textContent = "";
-        const img = document.createElement("img");
-        img.src = profileAvatarBlobUrl;
-        img.alt = "User profile photograph";
-        slot.appendChild(img);
+        slots.forEach((s) => {
+          s.textContent = "";
+          const img = document.createElement("img");
+          img.src = profileAvatarBlobUrl;
+          img.alt = "User profile photograph";
+          s.appendChild(img);
+        });
       }
     } catch {
-      slot.textContent = initials;
+      slots.forEach((s) => { s.textContent = initials; });
     }
   }
 }
 
-window.loadProfile = async function () {
+window.loadProfile = async function (keepEditMode = false) {
   const res = await CyberAPI.getProfile();
   if (!res || res.error || !res.profile) return;
 
@@ -87,19 +100,79 @@ window.loadProfile = async function () {
   cachedProfile = p;
   window.refreshSidebarUser(p);
 
+  if (!keepEditMode) setProfileEditMode(false);
+
+  // LinkedIn / Discord-style Profile View fields
   document.getElementById("profile-heading-name").textContent = p.name || "-";
-  document.getElementById("profile-heading-email").textContent = p.email || "-";
   document.getElementById("profile-plan-badge").textContent = `${p.subscription_plan || "Free"} Plan`;
   document.getElementById("profile-type-badge").textContent = p.account_type || "Individual";
 
+  // Build crisp LinkedIn-style headline
+  const headlineParts = [];
+  if (p.account_type === "Student") {
+    if (p.course_degree) headlineParts.push(p.course_degree);
+    if (p.university_name) headlineParts.push(p.university_name);
+    if (p.graduation_year) headlineParts.push(`Class of ${p.graduation_year}`);
+  }
+  const headlineEl = document.getElementById("profile-headline-text");
+  if (headlineEl) {
+    headlineEl.textContent = headlineParts.length
+      ? headlineParts.join(" • ")
+      : `${p.account_type || "Individual"} Account • CyberSentinel AI`;
+  }
+
+  const metaEmail = document.getElementById("profile-meta-email");
+  if (metaEmail) metaEmail.textContent = p.email || "-";
+
+  const metaPhone = document.getElementById("profile-meta-phone");
+  if (metaPhone) {
+    if (p.phone) {
+      metaPhone.textContent = `• ${p.phone}`;
+      metaPhone.style.display = "inline";
+    } else {
+      metaPhone.style.display = "none";
+    }
+  }
+
+  const metaJoined = document.getElementById("profile-meta-joined");
+  if (metaJoined) metaJoined.textContent = `• Joined ${formatShortDate(p.created_at)}`;
+
+  const viewBio = document.getElementById("profile-view-bio");
+  if (viewBio) {
+    viewBio.textContent = p.bio
+      ? p.bio
+      : "No biography added yet. Click Edit Profile to introduce yourself.";
+  }
+
+  // Details table
   document.getElementById("profile-email").textContent = p.email || "-";
+  const phoneDisp = document.getElementById("profile-phone-display");
+  if (phoneDisp) phoneDisp.textContent = p.phone || "Not provided";
+  const typeDisp = document.getElementById("profile-account-type-display");
+  if (typeDisp) typeDisp.textContent = p.account_type || "Individual";
   document.getElementById("profile-created").textContent = formatDateTime(p.created_at);
-  document.getElementById("profile-plan-text").textContent =
-    p.trial_expiration_date && p.student_verification_status === "demo_verified"
-      ? `${p.subscription_plan} (Student Demo Trial until ${formatShortDate(p.trial_expiration_date)})`
-      : `${p.subscription_plan || "Free"} (Local Demonstration)`;
+  document.getElementById("profile-plan-text").textContent = `${p.subscription_plan || "Free"} Plan`;
   document.getElementById("profile-total-scans").textContent = res.summary?.total_completed_scans ?? 0;
   document.getElementById("profile-high-scans").textContent = res.summary?.high_risk_scans ?? 0;
+
+  // Education card (visible in View Mode when Student)
+  const eduCard = document.getElementById("profile-education-card");
+  if (eduCard) {
+    const showEdu = p.account_type === "Student" && (p.university_name || p.course_degree || p.university_email || p.graduation_year);
+    eduCard.style.display = showEdu ? "block" : "none";
+    if (showEdu) {
+      document.getElementById("profile-edu-uni").textContent = p.university_name || "Not provided";
+      document.getElementById("profile-edu-course").textContent = p.course_degree || "Not provided";
+      document.getElementById("profile-edu-email").textContent = p.university_email || "Not provided";
+      document.getElementById("profile-edu-year").textContent = p.graduation_year || "Not provided";
+    }
+  }
+
+  // Edit mode form bindings
+  const editNamePrev = document.getElementById("profile-edit-name-preview");
+  const editEmailPrev = document.getElementById("profile-edit-email-preview");
+  if (editNamePrev) editNamePrev.textContent = p.name || "-";
+  if (editEmailPrev) editEmailPrev.textContent = p.email || "-";
 
   document.getElementById("prof-name").value = p.name || "";
   document.getElementById("prof-phone").value = p.phone || "";
@@ -244,7 +317,21 @@ document.addEventListener("DOMContentLoaded", () => {
   const acctType = document.getElementById("prof-account-type");
   if (acctType) acctType.addEventListener("change", toggleStudentPanelVisibility);
 
-  // Save profile fields
+  // Switch between LinkedIn/Discord Profile Card and Edit Mode
+  document.getElementById("btn-enter-edit-profile")?.addEventListener("click", () => {
+    setFeedback("profile-feedback", "");
+    setProfileEditMode(true);
+  });
+  document.getElementById("btn-cancel-edit-profile")?.addEventListener("click", () => {
+    setFeedback("profile-feedback", "");
+    setProfileEditMode(false);
+  });
+  document.getElementById("btn-cancel-edit-profile-2")?.addEventListener("click", () => {
+    setFeedback("profile-feedback", "");
+    setProfileEditMode(false);
+  });
+
+  // Save profile fields -> returns cleanly to LinkedIn/Discord Profile View
   const editForm = document.getElementById("form-profile-edit");
   if (editForm) {
     editForm.addEventListener("submit", async (e) => {
@@ -266,8 +353,8 @@ document.addEventListener("DOMContentLoaded", () => {
         if (res.error) {
           setFeedback("profile-feedback", res.error, true);
         } else {
-          setFeedback("profile-feedback", "Profile information saved to SQLite.");
-          await window.loadProfile();
+          setFeedback("profile-feedback", "Profile updated!");
+          await window.loadProfile(false);
         }
       } finally {
         btn.disabled = false;
@@ -303,7 +390,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else {
           input.value = "";
           setFeedback("profile-feedback", "Profile photograph updated.");
-          await window.loadProfile();
+          await window.loadProfile(true);
         }
       } finally {
         btn.disabled = false;
@@ -321,7 +408,7 @@ document.addEventListener("DOMContentLoaded", () => {
         setFeedback("profile-feedback", res.error, true);
       } else {
         setFeedback("profile-feedback", "Profile photograph removed. Displaying initials.");
-        await window.loadProfile();
+        await window.loadProfile(true);
       }
     });
   }

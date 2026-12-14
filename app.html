@@ -400,92 +400,170 @@
           </div>
         </section>
 
-        <!-- 8. USER PROFILE & STUDENT DETAILS -->
+        <!-- 8. USER PROFILE (LINKEDIN / DISCORD-STYLE CARD + EDIT MODE) -->
         <section id="view-profile" class="view">
-          <div class="page-intro">
-            <h2>My Profile</h2>
-            <p>Manage your personal information, profile photograph, account type, subscription plan, and student verification details.</p>
-          </div>
-
           <div id="profile-feedback"></div>
 
-          <div class="grid-2">
-            <!-- Profile Photograph & Account Summary -->
-            <div class="card">
-              <h3>Profile Photograph &amp; Summary</h3>
-              <div style="display:flex; align-items:center; gap:1.25rem; flex-wrap:wrap; margin-bottom:1.25rem;">
-                <div class="avatar-circle lg" id="profile-avatar-preview">CS</div>
-                <div>
-                  <div style="font-family:var(--font-serif); font-size:1.35rem; color:var(--text-primary);" id="profile-heading-name">-</div>
-                  <div style="font-size:0.85rem; color:var(--text-secondary);" id="profile-heading-email">-</div>
-                  <div style="margin-top:0.45rem; display:flex; gap:0.5rem; flex-wrap:wrap;">
-                    <span class="tag tag-module" id="profile-plan-badge">Free Plan</span>
-                    <span class="tag tag-neutral" id="profile-type-badge">Individual</span>
+          <!-- VIEW MODE: LinkedIn / Discord-Style Profile Showcase -->
+          <div id="profile-view-mode">
+            <div class="social-profile-card">
+              <div class="profile-banner"></div>
+              <div class="profile-identity-body">
+                <div class="profile-top-row">
+                  <div class="profile-avatar-ring">
+                    <div class="avatar-circle xl" id="profile-view-avatar">CS</div>
+                    <span class="profile-online-dot" title="Active"></span>
+                  </div>
+                  <div style="display:flex; gap:0.6rem; flex-wrap:wrap; padding-top:0.5rem;">
+                    <button type="button" id="btn-enter-edit-profile" class="btn btn-sm">Edit Profile</button>
+                    <button type="button" class="btn-outline btn-sm" data-jump="view-plans">Manage Subscription</button>
                   </div>
                 </div>
-              </div>
 
-              <form id="form-profile-photo">
-                <label for="profile-photo-input">Upload / Change Profile Photograph (JPG or PNG, max 2 MB)</label>
-                <input type="file" id="profile-photo-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" />
-                <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
-                  <button type="submit" id="btn-upload-photo" class="btn btn-sm">Upload Photograph</button>
-                  <button type="button" id="btn-remove-photo" class="btn-outline btn-sm">Use Initials</button>
+                <div class="profile-name-row">
+                  <h2 id="profile-heading-name">-</h2>
+                  <span class="tag tag-module" id="profile-plan-badge">Free Plan</span>
+                  <span class="tag tag-neutral" id="profile-type-badge">Individual</span>
                 </div>
-              </form>
 
-              <table class="kv-table" style="margin-top:1.25rem;">
-                <tbody>
-                  <tr><td>Email Address</td><td id="profile-email">-</td></tr>
-                  <tr><td>Account Created</td><td id="profile-created">-</td></tr>
-                  <tr><td>Current Plan</td><td id="profile-plan-text">-</td></tr>
-                  <tr><td>Total Completed Scans</td><td id="profile-total-scans">0</td></tr>
-                  <tr><td>High-Risk Scans</td><td id="profile-high-scans">0</td></tr>
-                </tbody>
-              </table>
-              <div style="margin-top:1rem;">
-                <button type="button" class="btn-outline btn-sm" data-jump="view-plans">Manage Subscription Plan</button>
+                <div class="profile-headline" id="profile-headline-text">CyberSentinel AI Member</div>
+
+                <div class="profile-meta-inline">
+                  <span id="profile-meta-email">-</span>
+                  <span id="profile-meta-phone" style="display:none;"></span>
+                  <span id="profile-meta-joined">Joined -</span>
+                </div>
+
+                <div class="profile-bio-box">
+                  <div class="profile-bio-label">About Me</div>
+                  <div class="profile-bio-text" id="profile-view-bio">No biography added yet. Click Edit Profile to introduce yourself.</div>
+                </div>
               </div>
             </div>
 
-            <!-- Editable Profile & Student Details -->
-            <div class="card">
-              <h3>Account &amp; Education Details</h3>
-              <form id="form-profile-edit">
-                <label for="prof-name">Full Name</label>
-                <input type="text" id="prof-name" required maxlength="80" />
+            <div class="grid-2">
+              <!-- Contact & Account Card -->
+              <div class="card">
+                <h3>Account Details</h3>
+                <table class="kv-table">
+                  <tbody>
+                    <tr><td>Email Address</td><td id="profile-email">-</td></tr>
+                    <tr><td>Phone Number</td><td id="profile-phone-display">Not provided</td></tr>
+                    <tr><td>Account Type</td><td id="profile-account-type-display">Individual</td></tr>
+                    <tr><td>Current Plan</td><td id="profile-plan-text">-</td></tr>
+                    <tr><td>Member Since</td><td id="profile-created">-</td></tr>
+                  </tbody>
+                </table>
+              </div>
 
-                <label for="prof-phone">Phone Number</label>
-                <input type="tel" id="prof-phone" placeholder="Optional phone number" maxlength="32" />
-
-                <label for="prof-bio">Short Biography</label>
-                <textarea id="prof-bio" rows="3" placeholder="Briefly describe your role or focus..." maxlength="500"></textarea>
-
-                <label for="prof-account-type">Account Type</label>
-                <select id="prof-account-type">
-                  <option value="Individual">Individual</option>
-                  <option value="Student">Student</option>
-                  <option value="Business">Business</option>
-                </select>
-
-                <!-- Student Education Subsection -->
-                <div id="student-fields-panel" style="display:none; padding:1rem; background:var(--bg-surface); border:1px solid var(--border); border-radius:2px; margin-bottom:1rem;">
-                  <h4 style="margin-top:0;">Student Education Information</h4>
-                  <label for="prof-university">University or College Name</label>
-                  <input type="text" id="prof-university" placeholder="e.g., Brainware University" maxlength="160" />
-
-                  <label for="prof-course">Course or Degree</label>
-                  <input type="text" id="prof-course" placeholder="e.g., Bachelor of Computer Applications (BCA)" maxlength="160" />
-
-                  <label for="prof-uni-email">University Email Address</label>
-                  <input type="email" id="prof-uni-email" placeholder="student@university.edu" maxlength="120" />
-
-                  <label for="prof-grad-year">Graduation Year (Optional)</label>
-                  <input type="text" id="prof-grad-year" placeholder="e.g., 2026" maxlength="10" />
+              <!-- Education & Activity Card -->
+              <div>
+                <div class="card" id="profile-education-card" style="display:none;">
+                  <h3>Education</h3>
+                  <table class="kv-table">
+                    <tbody>
+                      <tr><td>Institution</td><td id="profile-edu-uni">-</td></tr>
+                      <tr><td>Course / Degree</td><td id="profile-edu-course">-</td></tr>
+                      <tr><td>University Email</td><td id="profile-edu-email">-</td></tr>
+                      <tr><td>Graduation Year</td><td id="profile-edu-year">-</td></tr>
+                    </tbody>
+                  </table>
                 </div>
 
-                <button type="submit" id="btn-save-profile" class="btn">Save Profile Changes</button>
-              </form>
+                <div class="card">
+                  <h3>Security Activity</h3>
+                  <div class="profile-stat-tiles">
+                    <div class="profile-stat-tile">
+                      <div class="ps-num" id="profile-total-scans">0</div>
+                      <div class="ps-lbl">Completed Scans</div>
+                    </div>
+                    <div class="profile-stat-tile">
+                      <div class="ps-num" style="color:var(--risk-high);" id="profile-high-scans">0</div>
+                      <div class="ps-lbl">High-Risk Alerts</div>
+                    </div>
+                    <div class="profile-stat-tile">
+                      <div class="ps-num" style="color:var(--risk-low); font-size:1.15rem; padding-top:0.2rem;">Active</div>
+                      <div class="ps-lbl">Account Status</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- EDIT MODE: Shown when user clicks "Edit Profile" -->
+          <div id="profile-edit-mode" style="display:none;">
+            <div class="page-intro" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.75rem;">
+              <div>
+                <h2>Edit Profile</h2>
+                <p>Update your photograph, personal details, biography, or student education information.</p>
+              </div>
+              <button type="button" id="btn-cancel-edit-profile" class="btn-outline btn-sm">&larr; Back to Profile</button>
+            </div>
+
+            <div class="grid-2">
+              <!-- Edit Photo Card -->
+              <div class="card">
+                <h3>Profile Photograph</h3>
+                <div style="display:flex; align-items:center; gap:1.25rem; flex-wrap:wrap; margin-bottom:1.25rem;">
+                  <div class="avatar-circle lg" id="profile-avatar-preview">CS</div>
+                  <div>
+                    <div style="font-size:0.95rem; font-weight:600; color:#FFFFFF;" id="profile-edit-name-preview">-</div>
+                    <div style="font-size:0.84rem; color:var(--text-secondary);" id="profile-edit-email-preview">-</div>
+                  </div>
+                </div>
+
+                <form id="form-profile-photo">
+                  <label for="profile-photo-input">Upload / Change Profile Photograph (JPG or PNG, max 2 MB)</label>
+                  <input type="file" id="profile-photo-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" />
+                  <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+                    <button type="submit" id="btn-upload-photo" class="btn btn-sm">Upload Photograph</button>
+                    <button type="button" id="btn-remove-photo" class="btn-outline btn-sm">Use Initials</button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Edit Fields Card -->
+              <div class="card">
+                <h3>Account &amp; Education Details</h3>
+                <form id="form-profile-edit">
+                  <label for="prof-name">Full Name</label>
+                  <input type="text" id="prof-name" required maxlength="80" />
+
+                  <label for="prof-phone">Phone Number</label>
+                  <input type="tel" id="prof-phone" placeholder="Optional phone number" maxlength="32" />
+
+                  <label for="prof-bio">Short Biography</label>
+                  <textarea id="prof-bio" rows="3" placeholder="Briefly describe your role, interests, or focus..." maxlength="500"></textarea>
+
+                  <label for="prof-account-type">Account Type</label>
+                  <select id="prof-account-type">
+                    <option value="Individual">Individual</option>
+                    <option value="Student">Student</option>
+                    <option value="Business">Business</option>
+                  </select>
+
+                  <div id="student-fields-panel" style="display:none; padding:1rem; background:var(--bg-input); border:1px solid var(--border); border-radius:4px; margin-bottom:1rem;">
+                    <h4 style="margin-top:0;">Student Education Information</h4>
+                    <label for="prof-university">University or College Name</label>
+                    <input type="text" id="prof-university" placeholder="e.g., Brainware University" maxlength="160" />
+
+                    <label for="prof-course">Course or Degree</label>
+                    <input type="text" id="prof-course" placeholder="e.g., Bachelor of Computer Applications (BCA)" maxlength="160" />
+
+                    <label for="prof-uni-email">University Email Address</label>
+                    <input type="email" id="prof-uni-email" placeholder="student@university.edu" maxlength="120" />
+
+                    <label for="prof-grad-year">Graduation Year (Optional)</label>
+                    <input type="text" id="prof-grad-year" placeholder="e.g., 2026" maxlength="10" />
+                  </div>
+
+                  <div style="display:flex; gap:0.65rem; flex-wrap:wrap;">
+                    <button type="submit" id="btn-save-profile" class="btn">Save Profile Changes</button>
+                    <button type="button" id="btn-cancel-edit-profile-2" class="btn-outline">Cancel</button>
+                  </div>
+                </form>
+              </div>
             </div>
           </div>
         </section>

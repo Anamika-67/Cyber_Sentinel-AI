@@ -507,6 +507,127 @@ body.sidebar-collapsed .workspace { margin-left: 0; }
 }
 .image-preview-box img { width: 100%; max-height: 240px; object-fit: contain; display: block; }
 
+/* LinkedIn / Discord-Style User Profile Card */
+.social-profile-card {
+  background: var(--radiant-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-bottom: 1.4rem;
+  box-shadow: 0 10px 32px rgba(2, 6, 18, 0.45);
+}
+.profile-banner {
+  height: 152px;
+  background:
+    radial-gradient(ellipse 65% 85% at 85% 20%, rgba(56, 189, 248, 0.42) 0%, rgba(37, 99, 235, 0) 70%),
+    radial-gradient(ellipse 55% 75% at 15% 90%, rgba(96, 165, 250, 0.28) 0%, rgba(15, 23, 42, 0) 68%),
+    linear-gradient(135deg, #07193D 0%, #163E8A 52%, #1D4ED8 100%);
+  border-bottom: 1px solid rgba(96, 165, 250, 0.25);
+  position: relative;
+}
+.profile-identity-body {
+  padding: 0 1.75rem 1.75rem;
+}
+.profile-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: -56px;
+  margin-bottom: 1rem;
+}
+.profile-avatar-ring {
+  position: relative;
+  display: inline-block;
+}
+.avatar-circle.xl {
+  width: 112px;
+  height: 112px;
+  font-size: 2.3rem;
+  border: 4px solid #0B1D3D;
+  box-shadow: 0 8px 24px rgba(2, 6, 18, 0.55);
+}
+.profile-online-dot {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #34D399;
+  border: 3px solid #0B1D3D;
+}
+.profile-name-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-bottom: 0.35rem;
+}
+.profile-name-row h2 {
+  font-size: 1.75rem;
+  margin: 0;
+  color: #FFFFFF;
+}
+.profile-headline {
+  font-size: 0.96rem;
+  color: #CBD5E1;
+  margin-bottom: 0.35rem;
+}
+.profile-meta-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.15rem;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  margin-top: 0.45rem;
+}
+.profile-bio-box {
+  margin-top: 1.15rem;
+  padding: 1rem 1.15rem;
+  background: rgba(6, 17, 38, 0.72);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.profile-bio-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #60A5FA;
+  margin-bottom: 0.35rem;
+}
+.profile-bio-text {
+  color: #E2E8F0;
+  font-size: 0.92rem;
+  white-space: pre-wrap;
+}
+.profile-stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-top: 0.5rem;
+}
+.profile-stat-tile {
+  background: #061229;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.9rem;
+  text-align: center;
+}
+.profile-stat-tile .ps-num {
+  font-size: 1.45rem;
+  font-weight: 600;
+  color: #FFFFFF;
+  line-height: 1.2;
+}
+.profile-stat-tile .ps-lbl {
+  font-size: 0.73rem;
+  color: var(--text-secondary);
+  margin-top: 0.2rem;
+}
+
 /* Modal */
 .modal {
   position: fixed;
