@@ -1,0 +1,619 @@
+"""
+SQLite database layer for CyberSentinel AI.
+
+Uses Python's built-in sqlite3 module with:
+- Persistent file storage at backend/data/cybersentinel.db
+- Foreign key enforcement (PRAGMA foreign_keys = ON)
+- Write-Ahead Logging (PRAGMA journal_mode = WAL)
+- Parameterized SQL queries
+- Atomic transactions for saving scan history, inputs, and results together
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Generator, Optional
+
+from backend.config import DEFAULT_DB_PATH
+
+
+def utc_now_iso() -> str:
+    """Return the current UTC timestamp in ISO-8601 format."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def get_db_path() -> Path:
+    """Resolve current database path (supports CYBERSENTINEL_DB_PATH override for tests)."""
+    override = os.getenv("CYBERSENTINEL_DB_PATH")
+    if override:
+        p = Path(override)
+        return p if p.is_absolute() else (Path.cwd() / p)
+    return DEFAULT_DB_PATH
+
+
+def get_connection(db_path: Optional[Path] = None) -> sqlite3.Connection:
+    """
+    Open a configured SQLite connection with foreign keys, WAL mode,
+    row factory, and connection timeout.
+    """
+    path = db_path or get_db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(path), timeout=30.0, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON;")
+    conn.execute("PRAGMA journal_mode = WAL;")
+    conn.execute("PRAGMA busy_timeout = 30000;")
+    return conn
+
+
+@contextmanager
+def db_session(db_path: Optional[Path] = None) -> Generator[sqlite3.Connection, None, None]:
+    """Context manager yielding a SQLite connection and closing it cleanly."""
+    conn = get_connection(db_path)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS users (
+    user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS scan_history (
+    scan_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    module_type TEXT NOT NULL,
+    verdict TEXT NOT NULL,
+    risk_score INTEGER,
+    model_score REAL,
+    risk_level TEXT NOT NULL,
+    analysis_status TEXT NOT NULL DEFAULT 'completed',
+    scan_date TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS scan_inputs (
+    input_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scan_id INTEGER NOT NULL UNIQUE,
+    original_filename TEXT,
+    file_type TEXT,
+    file_size INTEGER,
+    file_data BLOB,
+    text_content TEXT,
+    file_hash TEXT,
+    FOREIGN KEY (scan_id) REFERENCES scan_history(scan_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS scan_results (
+    result_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scan_id INTEGER NOT NULL UNIQUE,
+    metadata TEXT,
+    extracted_features TEXT,
+    detected_indicators TEXT,
+    analysis_report TEXT,
+    model_name TEXT,
+    model_version TEXT,
+    analysis_duration REAL,
+    FOREIGN KEY (scan_id) REFERENCES scan_history(scan_id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS model_metrics (
+    metric_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    module_type TEXT NOT NULL,
+    model_name TEXT NOT NULL,
+    model_version TEXT NOT NULL,
+    dataset_name TEXT NOT NULL,
+    dataset_source TEXT NOT NULL,
+    accuracy REAL NOT NULL,
+    precision REAL NOT NULL,
+    recall REAL NOT NULL,
+    f1_score REAL NOT NULL,
+    false_positive_rate REAL NOT NULL,
+    false_negative_rate REAL NOT NULL,
+    confusion_matrix TEXT NOT NULL,
+    evaluation_date TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+CREATE INDEX IF NOT EXISTS idx_scan_history_user_date ON scan_history(user_id, scan_date DESC);
+CREATE INDEX IF NOT EXISTS idx_scan_history_module ON scan_history(user_id, module_type);
+CREATE INDEX IF NOT EXISTS idx_scan_history_risk ON scan_history(user_id, risk_level);
+CREATE INDEX IF NOT EXISTS idx_scan_inputs_scan_id ON scan_inputs(scan_id);
+CREATE INDEX IF NOT EXISTS idx_scan_results_scan_id ON scan_results(scan_id);
+CREATE INDEX IF NOT EXISTS idx_model_metrics_module ON model_metrics(module_type, evaluation_date DESC);
+"""
+
+
+def init_db(db_path: Optional[Path] = None) -> Path:
+    """
+    Initialize all tables and indexes if they do not exist.
+    Never drops or overwrites existing records on restart.
+    """
+    path = db_path or get_db_path()
+    with db_session(path) as conn:
+        conn.executescript(SCHEMA_SQL)
+        conn.commit()
+    return path
+
+
+def _safe_json_dumps(value: Any) -> Optional[str]:
+    if value is None:
+        return None
+    return json.dumps(value, ensure_ascii=False)
+
+
+def _safe_json_loads(value: Optional[str], default: Any = None) -> Any:
+    if not value:
+        return default
+    try:
+        return json.loads(value)
+    except (ValueError, TypeError):
+        return default
+
+
+# ---------------------------------------------------------------------------
+# User Operations
+# ---------------------------------------------------------------------------
+
+def create_user(name: str, email: str, password_hash: str) -> dict[str, Any]:
+    """Insert a new user record and return its public fields."""
+    created_at = utc_now_iso()
+    normalized_email = email.strip().lower()
+    with db_session() as conn:
+        with conn:
+            cur = conn.execute(
+                """
+                INSERT INTO users (name, email, password_hash, created_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (name.strip(), normalized_email, password_hash, created_at),
+            )
+            user_id = cur.lastrowid
+    return {
+        "user_id": user_id,
+        "name": name.strip(),
+        "email": normalized_email,
+        "created_at": created_at,
+    }
+
+
+def get_user_by_email(email: str) -> Optional[dict[str, Any]]:
+    """Fetch a user row by normalized email."""
+    normalized_email = email.strip().lower()
+    with db_session() as conn:
+        row = conn.execute(
+            "SELECT user_id, name, email, password_hash, created_at FROM users WHERE email = ?",
+            (normalized_email,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+def get_user_by_id(user_id: int) -> Optional[dict[str, Any]]:
+    """Fetch public user details by user_id."""
+    with db_session() as conn:
+        row = conn.execute(
+            "SELECT user_id, name, email, created_at FROM users WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+    return dict(row) if row else None
+
+
+# ---------------------------------------------------------------------------
+# Atomic Scan Persistence Operations
+# ---------------------------------------------------------------------------
+
+def save_scan_transaction(
+    *,
+    user_id: int,
+    module_type: str,
+    verdict: str,
+    risk_score: Optional[int],
+    model_score: Optional[float],
+    risk_level: str,
+    analysis_status: str,
+    original_filename: Optional[str] = None,
+    file_type: Optional[str] = None,
+    file_size: Optional[int] = None,
+    file_data: Optional[bytes] = None,
+    text_content: Optional[str] = None,
+    file_hash: Optional[str] = None,
+    metadata: Any = None,
+    extracted_features: Any = None,
+    detected_indicators: Optional[list[str]] = None,
+    analysis_report: Any = None,
+    model_name: Optional[str] = None,
+    model_version: Optional[str] = None,
+    analysis_duration: Optional[float] = None,
+    scan_date: Optional[str] = None,
+) -> tuple[int, str]:
+    """
+    Save scan_history, scan_inputs, and scan_results in a single SQLite transaction.
+    Returns (scan_id, scan_date).
+    """
+    timestamp = scan_date or utc_now_iso()
+    with db_session() as conn:
+        with conn:
+            cur = conn.execute(
+                """
+                INSERT INTO scan_history (
+                    user_id, module_type, verdict, risk_score,
+                    model_score, risk_level, analysis_status, scan_date
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    user_id,
+                    module_type,
+                    verdict,
+                    risk_score,
+                    model_score,
+                    risk_level,
+                    analysis_status,
+                    timestamp,
+                ),
+            )
+            scan_id = int(cur.lastrowid)
+
+            conn.execute(
+                """
+                INSERT INTO scan_inputs (
+                    scan_id, original_filename, file_type, file_size,
+                    file_data, text_content, file_hash
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    scan_id,
+                    original_filename,
+                    file_type,
+                    file_size,
+                    sqlite3.Binary(file_data) if file_data is not None else None,
+                    text_content,
+                    file_hash,
+                ),
+            )
+
+            conn.execute(
+                """
+                INSERT INTO scan_results (
+                    scan_id, metadata, extracted_features, detected_indicators,
+                    analysis_report, model_name, model_version, analysis_duration
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    scan_id,
+                    _safe_json_dumps(metadata),
+                    _safe_json_dumps(extracted_features),
+                    _safe_json_dumps(detected_indicators or []),
+                    _safe_json_dumps(analysis_report),
+                    model_name,
+                    model_version,
+                    analysis_duration,
+                ),
+            )
+    return scan_id, timestamp
+
+
+def _build_safe_preview(module_type: str, filename: Optional[str], text_content: Optional[str]) -> str:
+    """
+    Build a concise, privacy-conscious preview string for history tables and dashboard.
+    Avoids exposing full private email bodies or sensitive text in list previews.
+    """
+    if filename:
+        return filename[:80]
+    if not text_content:
+        return "Submitted input"
+    clean = " ".join(text_content.strip().split())
+    if module_type == "url":
+        return clean[:90] + ("..." if len(clean) > 90 else "")
+    if module_type == "email":
+        # Show subject line only if present, otherwise short masked snippet
+        for line in text_content.splitlines():
+            if line.lower().startswith("subject:"):
+                subj = line.split(":", 1)[1].strip()
+                return f"Subject: {subj[:70]}" + ("..." if len(subj) > 70 else "")
+        return "Email submission (" + str(len(text_content)) + " chars)"
+    return clean[:75] + ("..." if len(clean) > 75 else "")
+
+
+def list_user_scans(
+    user_id: int,
+    *,
+    module_type: Optional[str] = None,
+    risk_level: Optional[str] = None,
+    search: Optional[str] = None,
+    include_failed: bool = True,
+    limit: int = 100,
+    offset: int = 0,
+) -> list[dict[str, Any]]:
+    """Return scan history summaries owned by the given user."""
+    query = [
+        """
+        SELECT
+            h.scan_id, h.user_id, h.module_type, h.verdict,
+            h.risk_score, h.model_score, h.risk_level,
+            h.analysis_status, h.scan_date,
+            i.original_filename, i.file_type, i.file_size,
+            i.text_content, i.file_hash,
+            CASE WHEN i.file_data IS NOT NULL THEN 1 ELSE 0 END AS has_file,
+            r.model_name, r.model_version, r.analysis_duration,
+            r.detected_indicators
+        FROM scan_history h
+        LEFT JOIN scan_inputs i ON i.scan_id = h.scan_id
+        LEFT JOIN scan_results r ON r.scan_id = h.scan_id
+        WHERE h.user_id = ?
+        """
+    ]
+    params: list[Any] = [user_id]
+
+    if not include_failed:
+        query.append("AND h.analysis_status = 'completed'")
+    if module_type:
+        query.append("AND h.module_type = ?")
+        params.append(module_type.strip().lower())
+    if risk_level:
+        query.append("AND LOWER(h.risk_level) = LOWER(?)")
+        params.append(risk_level.strip())
+    if search:
+        like_term = f"%{search.strip()}%"
+        query.append(
+            """
+            AND (
+                COALESCE(i.original_filename, '') LIKE ?
+                OR COALESCE(i.text_content, '') LIKE ?
+                OR COALESCE(h.verdict, '') LIKE ?
+                OR COALESCE(h.module_type, '') LIKE ?
+                OR COALESCE(r.detected_indicators, '') LIKE ?
+            )
+            """
+        )
+        params.extend([like_term] * 5)
+
+    query.append("ORDER BY h.scan_date DESC, h.scan_id DESC LIMIT ? OFFSET ?")
+    params.extend([limit, offset])
+
+    with db_session() as conn:
+        rows = conn.execute("\n".join(query), params).fetchall()
+
+    results: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        item["input_preview"] = _build_safe_preview(
+            item["module_type"], item.get("original_filename"), item.get("text_content")
+        )
+        item["has_file"] = bool(item["has_file"])
+        item["detected_indicators"] = _safe_json_loads(item.get("detected_indicators"), [])
+        # Do not expose full text content in list view
+        item.pop("text_content", None)
+        results.append(item)
+    return results
+
+
+def get_scan_detail(user_id: int, scan_id: int) -> Optional[dict[str, Any]]:
+    """Retrieve a complete stored scan report, verifying record ownership."""
+    with db_session() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                h.scan_id, h.user_id, h.module_type, h.verdict,
+                h.risk_score, h.model_score, h.risk_level,
+                h.analysis_status, h.scan_date,
+                i.original_filename, i.file_type, i.file_size,
+                i.text_content, i.file_hash,
+                CASE WHEN i.file_data IS NOT NULL THEN 1 ELSE 0 END AS has_file,
+                r.metadata, r.extracted_features, r.detected_indicators,
+                r.analysis_report, r.model_name, r.model_version, r.analysis_duration
+            FROM scan_history h
+            LEFT JOIN scan_inputs i ON i.scan_id = h.scan_id
+            LEFT JOIN scan_results r ON r.scan_id = h.scan_id
+            WHERE h.scan_id = ? AND h.user_id = ?
+            """,
+            (scan_id, user_id),
+        ).fetchone()
+
+    if not row:
+        return None
+
+    item = dict(row)
+    item["has_file"] = bool(item["has_file"])
+    item["metadata"] = _safe_json_loads(item.get("metadata"), {})
+    item["extracted_features"] = _safe_json_loads(item.get("extracted_features"), {})
+    item["detected_indicators"] = _safe_json_loads(item.get("detected_indicators"), [])
+    item["analysis_report"] = _safe_json_loads(item.get("analysis_report"), {})
+    item["input_preview"] = _build_safe_preview(
+        item["module_type"], item.get("original_filename"), item.get("text_content")
+    )
+    return item
+
+
+def get_scan_file(user_id: int, scan_id: int) -> Optional[dict[str, Any]]:
+    """Retrieve stored binary file BLOB and metadata for an owned scan."""
+    with db_session() as conn:
+        row = conn.execute(
+            """
+            SELECT
+                i.original_filename, i.file_type, i.file_size,
+                i.file_data, i.file_hash, h.module_type
+            FROM scan_history h
+            INNER JOIN scan_inputs i ON i.scan_id = h.scan_id
+            WHERE h.scan_id = ? AND h.user_id = ? AND i.file_data IS NOT NULL
+            """,
+            (scan_id, user_id),
+        ).fetchone()
+    if not row:
+        return None
+    data = dict(row)
+    if isinstance(data["file_data"], memoryview):
+        data["file_data"] = bytes(data["file_data"])
+    return data
+
+
+def delete_user_scan(user_id: int, scan_id: int) -> bool:
+    """Delete an owned scan record (cascades to scan_inputs and scan_results)."""
+    with db_session() as conn:
+        with conn:
+            cur = conn.execute(
+                "DELETE FROM scan_history WHERE scan_id = ? AND user_id = ?",
+                (scan_id, user_id),
+            )
+            return cur.rowcount > 0
+
+
+# ---------------------------------------------------------------------------
+# Dashboard Statistics (Strictly Computed From Real SQLite Records)
+# ---------------------------------------------------------------------------
+
+def get_dashboard_stats(user_id: int) -> dict[str, Any]:
+    """Compute dashboard summary statistics for the authenticated user."""
+    with db_session() as conn:
+        rows = conn.execute(
+            """
+            SELECT module_type, risk_level, analysis_status
+            FROM scan_history
+            WHERE user_id = ?
+            """,
+            (user_id,),
+        ).fetchall()
+
+    completed = [r for r in rows if r["analysis_status"] == "completed"]
+    failed_count = sum(1 for r in rows if r["analysis_status"] != "completed")
+
+    low_count = sum(1 for r in completed if r["risk_level"] == "Low detected risk")
+    suspicious_count = sum(1 for r in completed if r["risk_level"] == "Suspicious")
+    high_count = sum(1 for r in completed if r["risk_level"] == "High risk")
+    uncertain_count = sum(1 for r in completed if r["risk_level"] == "Uncertain")
+
+    by_module = {
+        "phishing": 0,
+        "deepfake": 0,
+        "url": 0,
+        "email": 0,
+    }
+    for r in completed:
+        mt = r["module_type"]
+        if mt in by_module:
+            by_module[mt] += 1
+
+    recent_scans = list_user_scans(user_id, include_failed=True, limit=8)
+
+    return {
+        "kpis": {
+            "total_completed_scans": len(completed),
+            "low_risk_scans": low_count,
+            "suspicious_scans": suspicious_count,
+            "high_risk_scans": high_count,
+            "uncertain_scans": uncertain_count,
+            "failed_scans": failed_count,
+        },
+        "by_module": by_module,
+        "risk_distribution": {
+            "Low detected risk": low_count,
+            "Suspicious": suspicious_count,
+            "High risk": high_count,
+            "Uncertain": uncertain_count,
+        },
+        "recent_scans": recent_scans,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Model Evaluation Metrics Persistence
+# ---------------------------------------------------------------------------
+
+def save_model_metric(
+    *,
+    module_type: str,
+    model_name: str,
+    model_version: str,
+    dataset_name: str,
+    dataset_source: str,
+    accuracy: float,
+    precision: float,
+    recall: float,
+    f1_score: float,
+    false_positive_rate: float,
+    false_negative_rate: float,
+    confusion_matrix: Any,
+    evaluation_date: Optional[str] = None,
+) -> int:
+    """Store genuine model evaluation metrics in SQLite."""
+    ts = evaluation_date or utc_now_iso()
+    with db_session() as conn:
+        with conn:
+            cur = conn.execute(
+                """
+                INSERT INTO model_metrics (
+                    module_type, model_name, model_version, dataset_name,
+                    dataset_source, accuracy, precision, recall, f1_score,
+                    false_positive_rate, false_negative_rate, confusion_matrix,
+                    evaluation_date
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    module_type,
+                    model_name,
+                    model_version,
+                    dataset_name,
+                    dataset_source,
+                    float(accuracy),
+                    float(precision),
+                    float(recall),
+                    float(f1_score),
+                    float(false_positive_rate),
+                    float(false_negative_rate),
+                    _safe_json_dumps(confusion_matrix),
+                    ts,
+                ),
+            )
+            return int(cur.lastrowid)
+
+
+def get_latest_model_metrics() -> list[dict[str, Any]]:
+    """Return the most recent evaluation metric record for each module."""
+    with db_session() as conn:
+        rows = conn.execute(
+            """
+            SELECT m.*
+            FROM model_metrics m
+            INNER JOIN (
+                SELECT module_type, MAX(metric_id) AS max_id
+                FROM model_metrics
+                GROUP BY module_type
+            ) latest ON m.metric_id = latest.max_id
+            ORDER BY m.module_type ASC
+            """
+        ).fetchall()
+
+    output: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        item["confusion_matrix"] = _safe_json_loads(item.get("confusion_matrix"), {})
+        output.append(item)
+    return output
+
+
+def get_all_model_metrics() -> list[dict[str, Any]]:
+    """Return all recorded model evaluation rows ordered newest first."""
+    with db_session() as conn:
+        rows = conn.execute(
+            "SELECT * FROM model_metrics ORDER BY metric_id DESC"
+        ).fetchall()
+    output: list[dict[str, Any]] = []
+    for row in rows:
+        item = dict(row)
+        item["confusion_matrix"] = _safe_json_loads(item.get("confusion_matrix"), {})
+        output.append(item)
+    return output

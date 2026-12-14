@@ -1,0 +1,747 @@
+"""
+CyberSentinel AI — FastAPI Application Entrypoint.
+
+Serves both the REST API (/api/*) and the static frontend (index.html,
+auth.html, app.html, /css, /js, /assets) from a single local Uvicorn server
+at http://127.0.0.1:8000/.
+
+Security note:
+- Never exposes backend/, .env, backups/, database files, or model weights.
+- Protects all user-specific endpoints with JWT authentication and ownership checks.
+"""
+
+from __future__ import annotations
+
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, Optional
+
+from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Response, UploadFile, status
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from backend import auth, database, graph
+from backend.config import (
+    MAX_EMAIL_UPLOAD_BYTES,
+    MAX_IMAGE_UPLOAD_BYTES,
+    MAX_TEXT_LENGTH,
+    MAX_URL_LENGTH,
+    PROJECT_ROOT,
+)
+from backend.detectors import deepfake, email_analyzer, phishing, url_scanner
+from backend.security import compute_sha256, sanitize_filename, validate_image_upload
+
+logger = logging.getLogger("cybersentinel")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Initialize SQLite schema on startup without overwriting existing records."""
+    db_path = database.init_db()
+    logger.info("CyberSentinel AI database ready at %s", db_path)
+    # Warm up lightweight models if present (non-fatal if not yet trained)
+    for loader_name, loader in (
+        ("phishing", phishing.load_phishing_model),
+        ("url", url_scanner.load_url_model),
+    ):
+        try:
+            loader()
+            logger.info("Loaded %s model into memory.", loader_name)
+        except FileNotFoundError:
+            logger.warning("%s model not found yet; run training scripts before scanning.", loader_name)
+        except Exception as exc:
+            logger.warning("Could not pre-load %s model: %s", loader_name, exc)
+    yield
+
+
+app = FastAPI(
+    title="CyberSentinel AI",
+    description=(
+        "Local defensive cybersecurity detection platform with four AI/ML detection modules "
+        "(Phishing Detection, Deepfake Detection, URL Scanner, Email Analyzer), persistent "
+        "SQLite storage, and a database-driven Knowledge Graph."
+    ),
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Attach basic defensive HTTP security headers to every response."""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
+
+
+# ---------------------------------------------------------------------------
+# Request Schemas
+# ---------------------------------------------------------------------------
+
+class RegisterPayload(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=80)
+    full_name: Optional[str] = Field(default=None, min_length=2, max_length=80)
+    email: str = Field(..., min_length=5, max_length=120)
+    password: str = Field(..., min_length=8, max_length=128)
+
+
+class PhishingScanRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=MAX_TEXT_LENGTH)
+    sender: Optional[str] = Field(default="", max_length=256)
+
+
+class UrlScanRequest(BaseModel):
+    url: str = Field(..., min_length=3, max_length=MAX_URL_LENGTH)
+
+
+# ---------------------------------------------------------------------------
+# System Endpoints
+# ---------------------------------------------------------------------------
+
+@app.get("/api/health")
+def health_check() -> dict[str, Any]:
+    """Verify server and SQLite database connectivity."""
+    try:
+        with database.db_session() as conn:
+            conn.execute("SELECT 1").fetchone()
+        db_ok = True
+    except Exception:
+        db_ok = False
+
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "service": "CyberSentinel AI",
+        "database": "connected" if db_ok else "error",
+        "timestamp": database.utc_now_iso(),
+    }
+
+
+@app.get("/api/models/status")
+def models_status() -> dict[str, Any]:
+    """Report readiness and metadata for each detection module's model."""
+    phish_st = phishing.get_phishing_model_status()
+    url_st = url_scanner.get_url_model_status()
+    deep_st = deepfake.get_deepfake_model_status()
+    email_ready = bool(phish_st["ready"] and url_st["ready"])
+
+    return {
+        "modules": {
+            "phishing": phish_st,
+            "deepfake": deep_st,
+            "url": url_st,
+            "email": {
+                "module": "email",
+                "ready": email_ready,
+                "model_name": (
+                    f"Email Pipeline ({phish_st.get('model_name')} + {url_st.get('model_name')})"
+                    if email_ready
+                    else None
+                ),
+                "model_version": phish_st.get("model_version") if email_ready else None,
+                "error": None if email_ready else "Requires phishing and URL models to be ready.",
+            },
+        },
+        "all_ready": bool(phish_st["ready"] and url_st["ready"] and deep_st["ready"]),
+    }
+
+
+@app.get("/api/models/metrics")
+def model_metrics() -> dict[str, Any]:
+    """Return actual evaluated model metrics stored in SQLite."""
+    latest = database.get_latest_model_metrics()
+    return {
+        "metrics": latest,
+        "count": len(latest),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Authentication Endpoints
+# ---------------------------------------------------------------------------
+
+@app.post("/api/auth/register", status_code=status.HTTP_201_CREATED)
+def api_register(payload: RegisterPayload, request: Request) -> dict[str, Any]:
+    resolved_name = (payload.name or payload.full_name or "").strip()
+    if len(resolved_name) < 2:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide your full name (at least 2 characters).",
+        )
+    try:
+        req = auth.RegisterRequest(
+            name=resolved_name,
+            email=payload.email,
+            password=payload.password,
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide a valid email address and password.",
+        ) from exc
+    return auth.register_user_account(req, request)
+
+
+@app.post("/api/auth/login")
+def api_login(payload: auth.LoginRequest, request: Request) -> dict[str, Any]:
+    return auth.authenticate_user_account(payload, request)
+
+
+@app.get("/api/auth/me")
+def api_me(current_user: dict[str, Any] = Depends(auth.get_current_user)) -> dict[str, Any]:
+    stats = database.get_dashboard_stats(current_user["user_id"])
+    return {
+        "user": current_user,
+        "summary": {
+            "total_completed_scans": stats["kpis"]["total_completed_scans"],
+            "high_risk_scans": stats["kpis"]["high_risk_scans"],
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
+# Detection Endpoints (All Protected, Atomic SQLite Persistence)
+# ---------------------------------------------------------------------------
+
+@app.post("/api/scan/phishing")
+def api_scan_phishing(
+    payload: PhishingScanRequest,
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    text = payload.text.strip()
+    sender = (payload.sender or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Message text cannot be empty.")
+
+    try:
+        result = phishing.analyze_phishing_text(text=text, sender=sender)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Phishing scan execution failed: %s", exc)
+        database.save_scan_transaction(
+            user_id=current_user["user_id"],
+            module_type="phishing",
+            verdict="Analysis Failed",
+            risk_score=None,
+            model_score=None,
+            risk_level="Unavailable",
+            analysis_status="failed",
+            file_type="text/plain",
+            file_size=len(text.encode("utf-8")),
+            text_content=text,
+            file_hash=compute_sha256(text.encode("utf-8")),
+            analysis_report={"error": "Phishing model execution failed."},
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Phishing analysis could not be completed because the detection model is unavailable.",
+        )
+
+    full_report = {
+        "verdict": result["verdict"],
+        "risk_score": result["risk_score"],
+        "model_score": result["model_score"],
+        "risk_level": result["risk_level"],
+        "detected_indicators": result["detected_indicators"],
+        "explanation": result["explanation"],
+        "scoring_policy": result["scoring_policy"],
+        "metadata": result["metadata"],
+        "extracted_features": result["extracted_features"],
+    }
+
+    scan_id, scan_date = database.save_scan_transaction(
+        user_id=current_user["user_id"],
+        module_type="phishing",
+        verdict=result["verdict"],
+        risk_score=result["risk_score"],
+        model_score=result["model_score"],
+        risk_level=result["risk_level"],
+        analysis_status="completed",
+        file_type="text/plain",
+        file_size=len(text.encode("utf-8")),
+        text_content=text,
+        file_hash=compute_sha256(text.encode("utf-8")),
+        metadata=result["metadata"],
+        extracted_features=result["extracted_features"],
+        detected_indicators=result["detected_indicators"],
+        analysis_report=full_report,
+        model_name=result["model_name"],
+        model_version=result["model_version"],
+        analysis_duration=result["analysis_duration"],
+    )
+
+    return {
+        "scan_id": scan_id,
+        "scan_date": scan_date,
+        "analysis_status": "completed",
+        **result,
+    }
+
+
+@app.post("/api/scan/deepfake")
+async def api_scan_deepfake(
+    file: UploadFile = File(...),
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    raw_name = file.filename or "uploaded_image.jpg"
+    safe_name = sanitize_filename(raw_name)
+
+    # Read up to MAX_IMAGE_UPLOAD_BYTES + 1 to enforce size limit safely
+    file_bytes = await file.read(MAX_IMAGE_UPLOAD_BYTES + 1)
+    if len(file_bytes) > MAX_IMAGE_UPLOAD_BYTES:
+        max_mb = round(MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024), 2)
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"Uploaded image exceeds the maximum allowed size of {max_mb} MB.",
+        )
+
+    is_valid, err_msg, detected_mime = validate_image_upload(
+        safe_name, file_bytes, max_bytes=MAX_IMAGE_UPLOAD_BYTES
+    )
+    if not is_valid:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=err_msg)
+
+    try:
+        result = deepfake.analyze_image(file_bytes, filename=safe_name)
+    except Exception as exc:
+        logger.exception("Deepfake image analysis failed: %s", exc)
+        database.save_scan_transaction(
+            user_id=current_user["user_id"],
+            module_type="deepfake",
+            verdict="Analysis Failed",
+            risk_score=None,
+            model_score=None,
+            risk_level="Unavailable",
+            analysis_status="failed",
+            original_filename=safe_name,
+            file_type=detected_mime,
+            file_size=len(file_bytes),
+            file_data=file_bytes,
+            file_hash=compute_sha256(file_bytes),
+            analysis_report={"error": "Image detection model execution failed."},
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Image authenticity analysis could not be completed because the deep-learning model is unavailable.",
+        )
+
+    full_report = {
+        "verdict": result["verdict"],
+        "risk_score": result["risk_score"],
+        "model_score": result["model_score"],
+        "risk_level": result["risk_level"],
+        "detected_indicators": result["detected_indicators"],
+        "explanation": result["explanation"],
+        "scope_notice": result["scope_notice"],
+        "scoring_policy": result["scoring_policy"],
+        "metadata": result["metadata"],
+        "forensic_observations": result["extracted_features"]["forensic_observations"],
+        "class_probabilities": result["extracted_features"]["class_probabilities"],
+        "file_hash": result["file_hash"],
+    }
+
+    scan_id, scan_date = database.save_scan_transaction(
+        user_id=current_user["user_id"],
+        module_type="deepfake",
+        verdict=result["verdict"],
+        risk_score=result["risk_score"],
+        model_score=result["model_score"],
+        risk_level=result["risk_level"],
+        analysis_status="completed",
+        original_filename=safe_name,
+        file_type=detected_mime,
+        file_size=len(file_bytes),
+        file_data=file_bytes,
+        file_hash=result["file_hash"],
+        metadata=result["metadata"],
+        extracted_features=result["extracted_features"],
+        detected_indicators=result["detected_indicators"],
+        analysis_report=full_report,
+        model_name=result["model_name"],
+        model_version=result["model_version"],
+        analysis_duration=result["analysis_duration"],
+    )
+
+    return {
+        "scan_id": scan_id,
+        "scan_date": scan_date,
+        "analysis_status": "completed",
+        "original_filename": safe_name,
+        "file_type": detected_mime,
+        "file_size": len(file_bytes),
+        **result,
+    }
+
+
+@app.post("/api/scan/url")
+def api_scan_url(
+    payload: UrlScanRequest,
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    target_url = payload.url.strip()
+    if not target_url:
+        raise HTTPException(status_code=400, detail="URL cannot be empty.")
+
+    try:
+        result = url_scanner.analyze_url(target_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.exception("URL scan execution failed: %s", exc)
+        database.save_scan_transaction(
+            user_id=current_user["user_id"],
+            module_type="url",
+            verdict="Analysis Failed",
+            risk_score=None,
+            model_score=None,
+            risk_level="Unavailable",
+            analysis_status="failed",
+            file_type="text/uri-list",
+            file_size=len(target_url.encode("utf-8")),
+            text_content=target_url,
+            file_hash=compute_sha256(target_url.encode("utf-8")),
+            analysis_report={"error": "URL detection model execution failed."},
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="URL analysis could not be completed because the detection model is unavailable.",
+        )
+
+    full_report = {
+        "url": target_url,
+        "verdict": result["verdict"],
+        "risk_score": result["risk_score"],
+        "model_score": result["model_score"],
+        "risk_level": result["risk_level"],
+        "detected_indicators": result["detected_indicators"],
+        "explanation": result["explanation"],
+        "scoring_policy": result["scoring_policy"],
+        "metadata": result["metadata"],
+        "extracted_features": result["extracted_features"],
+    }
+
+    scan_id, scan_date = database.save_scan_transaction(
+        user_id=current_user["user_id"],
+        module_type="url",
+        verdict=result["verdict"],
+        risk_score=result["risk_score"],
+        model_score=result["model_score"],
+        risk_level=result["risk_level"],
+        analysis_status="completed",
+        file_type="text/uri-list",
+        file_size=len(target_url.encode("utf-8")),
+        text_content=target_url,
+        file_hash=compute_sha256(target_url.encode("utf-8")),
+        metadata=result["metadata"],
+        extracted_features=result["extracted_features"],
+        detected_indicators=result["detected_indicators"],
+        analysis_report=full_report,
+        model_name=result["model_name"],
+        model_version=result["model_version"],
+        analysis_duration=result["analysis_duration"],
+    )
+
+    return {
+        "scan_id": scan_id,
+        "scan_date": scan_date,
+        "analysis_status": "completed",
+        "target": target_url,
+        **result,
+    }
+
+
+@app.post("/api/scan/email")
+async def api_scan_email(
+    request: Request,
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    """
+    Analyze either JSON email fields ({raw_email, headers, body}) or a
+    multipart/form-data submission with an optional .eml file upload.
+    """
+    content_type = (request.headers.get("content-type") or "").lower()
+    raw_email: Optional[str] = None
+    headers_text: Optional[str] = None
+    body_text: Optional[str] = None
+    eml_bytes: Optional[bytes] = None
+    original_filename: Optional[str] = None
+    stored_file_type = "message/rfc822"
+
+    if "multipart/form-data" in content_type:
+        form = await request.form()
+        uploaded = form.get("file")
+        if uploaded is not None and hasattr(uploaded, "read"):
+            raw_name = getattr(uploaded, "filename", None) or "uploaded.eml"
+            safe_name = sanitize_filename(raw_name)
+            if not safe_name.lower().endswith(".eml"):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Only .eml files are supported for email file upload.",
+                )
+            eml_bytes = await uploaded.read(MAX_EMAIL_UPLOAD_BYTES + 1)
+            if len(eml_bytes) > MAX_EMAIL_UPLOAD_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail="Uploaded .eml file exceeds the maximum allowed size.",
+                )
+            if not eml_bytes:
+                raise HTTPException(status_code=400, detail="Uploaded .eml file is empty.")
+            original_filename = safe_name
+        else:
+            raw_email = str(form.get("raw_email") or "").strip() or None
+            headers_text = str(form.get("headers") or "").strip() or None
+            body_text = str(form.get("body") or "").strip() or None
+    else:
+        try:
+            body_json = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+        if not isinstance(body_json, dict):
+            raise HTTPException(status_code=400, detail="Invalid JSON request body.")
+        raw_email = (body_json.get("raw_email") or "").strip() or None
+        headers_text = (body_json.get("headers") or "").strip() or None
+        body_text = (body_json.get("body") or "").strip() or None
+
+    combined_text_for_storage: Optional[str] = None
+    if eml_bytes is not None:
+        raw_bytes_for_hash = eml_bytes
+        combined_text_for_storage = eml_bytes.decode("utf-8", errors="replace")[:MAX_TEXT_LENGTH]
+    else:
+        combined_str = raw_email or (
+            f"{headers_text}\n\n{body_text}".strip() if headers_text else (body_text or "")
+        )
+        if not combined_str:
+            raise HTTPException(
+                status_code=400,
+                detail="Please provide email headers/content or upload a .eml file.",
+            )
+        if len(combined_str) > MAX_TEXT_LENGTH * 2:
+            raise HTTPException(status_code=413, detail="Submitted email content is too large.")
+        combined_text_for_storage = combined_str
+        raw_bytes_for_hash = combined_str.encode("utf-8")
+
+    file_hash = compute_sha256(raw_bytes_for_hash)
+
+    try:
+        result = email_analyzer.analyze_email(
+            raw_email=raw_email,
+            headers_text=headers_text,
+            body_text=body_text,
+            eml_bytes=eml_bytes,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        logger.exception("Email analysis failed: %s", exc)
+        database.save_scan_transaction(
+            user_id=current_user["user_id"],
+            module_type="email",
+            verdict="Analysis Failed",
+            risk_score=None,
+            model_score=None,
+            risk_level="Unavailable",
+            analysis_status="failed",
+            original_filename=original_filename,
+            file_type=stored_file_type,
+            file_size=len(raw_bytes_for_hash),
+            file_data=eml_bytes,
+            text_content=combined_text_for_storage,
+            file_hash=file_hash,
+            analysis_report={"error": "Email analysis pipeline execution failed."},
+        )
+        raise HTTPException(
+            status_code=503,
+            detail="Email analysis could not be completed because required models are unavailable.",
+        )
+
+    full_report = {
+        "verdict": result["verdict"],
+        "risk_score": result["risk_score"],
+        "model_score": result["model_score"],
+        "risk_level": result["risk_level"],
+        "detected_indicators": result["detected_indicators"],
+        "explanation": result["explanation"],
+        "scoring_policy": result["scoring_policy"],
+        "sender_info": result["metadata"]["sender_info"],
+        "authentication_observations": result["metadata"]["authentication_observations"],
+        "attachments": result["metadata"]["attachments"],
+        "embedded_url_analysis": result["metadata"]["embedded_url_analysis"],
+        "extracted_features": result["extracted_features"],
+    }
+
+    scan_id, scan_date = database.save_scan_transaction(
+        user_id=current_user["user_id"],
+        module_type="email",
+        verdict=result["verdict"],
+        risk_score=result["risk_score"],
+        model_score=result["model_score"],
+        risk_level=result["risk_level"],
+        analysis_status="completed",
+        original_filename=original_filename,
+        file_type=stored_file_type,
+        file_size=len(raw_bytes_for_hash),
+        file_data=eml_bytes,
+        text_content=combined_text_for_storage,
+        file_hash=file_hash,
+        metadata=result["metadata"],
+        extracted_features=result["extracted_features"],
+        detected_indicators=result["detected_indicators"],
+        analysis_report=full_report,
+        model_name=result["model_name"],
+        model_version=result["model_version"],
+        analysis_duration=result["analysis_duration"],
+    )
+
+    return {
+        "scan_id": scan_id,
+        "scan_date": scan_date,
+        "analysis_status": "completed",
+        "original_filename": original_filename,
+        "file_hash": file_hash,
+        **result,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Scan History Endpoints (Authenticated + Strict Ownership Check)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/history")
+def api_history_list(
+    module: Optional[str] = Query(default=None),
+    risk_level: Optional[str] = Query(default=None),
+    search: Optional[str] = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    scans = database.list_user_scans(
+        current_user["user_id"],
+        module_type=module,
+        risk_level=risk_level,
+        search=search,
+        include_failed=True,
+        limit=limit,
+        offset=offset,
+    )
+    return {"scans": scans, "count": len(scans)}
+
+
+@app.get("/api/history/{scan_id}")
+def api_history_detail(
+    scan_id: int,
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    detail = database.get_scan_detail(current_user["user_id"], scan_id)
+    if not detail:
+        raise HTTPException(status_code=404, detail="Scan record not found.")
+    return detail
+
+
+@app.get("/api/history/{scan_id}/file")
+def api_history_file(
+    scan_id: int,
+    download: bool = Query(default=False),
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> Response:
+    file_rec = database.get_scan_file(current_user["user_id"], scan_id)
+    if not file_rec:
+        raise HTTPException(status_code=404, detail="No stored file found for this scan record.")
+
+    filename = sanitize_filename(file_rec["original_filename"] or f"scan_{scan_id}.bin")
+    mime_type = file_rec["file_type"] or "application/octet-stream"
+
+    # Only allow inline preview for validated JPEG/PNG images; force download for .eml or anything else
+    is_safe_image = mime_type in {"image/jpeg", "image/png"}
+    disposition = "inline" if (is_safe_image and not download) else "attachment"
+
+    return Response(
+        content=file_rec["file_data"],
+        media_type=mime_type,
+        headers={
+            "Content-Disposition": f'{disposition}; filename="{filename}"',
+            "X-File-SHA256": file_rec.get("file_hash") or "",
+        },
+    )
+
+
+@app.delete("/api/history/{scan_id}")
+def api_history_delete(
+    scan_id: int,
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    deleted = database.delete_user_scan(current_user["user_id"], scan_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Scan record not found.")
+    return {"status": "deleted", "scan_id": scan_id}
+
+
+# ---------------------------------------------------------------------------
+# Dashboard & Knowledge Graph Endpoints
+# ---------------------------------------------------------------------------
+
+@app.get("/api/dashboard")
+def api_dashboard(
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    return database.get_dashboard_stats(current_user["user_id"])
+
+
+@app.get("/api/graph")
+def api_graph(
+    module: Optional[str] = Query(default=None),
+    risk_level: Optional[str] = Query(default=None),
+    scan_id: Optional[int] = Query(default=None),
+    limit: int = Query(default=12, ge=1, le=30),
+    current_user: dict[str, Any] = Depends(auth.get_current_user),
+) -> dict[str, Any]:
+    return graph.build_user_knowledge_graph(
+        current_user["user_id"],
+        module_type=module,
+        risk_level=risk_level,
+        scan_id=scan_id,
+        limit=limit,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Explicit Frontend Static Serving (Zero Exposure of Backend / DB / .env)
+# ---------------------------------------------------------------------------
+
+def _serve_frontend_file(filename: str) -> FileResponse:
+    path = (PROJECT_ROOT / filename).resolve()
+    if not path.exists() or path.parent != PROJECT_ROOT.resolve():
+        raise HTTPException(status_code=404, detail="Page not found.")
+    return FileResponse(path)
+
+
+@app.get("/", include_in_schema=False)
+def serve_index() -> FileResponse:
+    return _serve_frontend_file("index.html")
+
+
+@app.get("/index.html", include_in_schema=False)
+def serve_index_html() -> FileResponse:
+    return _serve_frontend_file("index.html")
+
+
+@app.get("/auth.html", include_in_schema=False)
+def serve_auth_html() -> FileResponse:
+    return _serve_frontend_file("auth.html")
+
+
+@app.get("/app.html", include_in_schema=False)
+def serve_app_html() -> FileResponse:
+    return _serve_frontend_file("app.html")
+
+
+# Mount only public frontend asset directories
+for _mount_name in ("css", "js", "assets"):
+    _dir: Path = PROJECT_ROOT / _mount_name
+    _dir.mkdir(parents=True, exist_ok=True)
+    app.mount(f"/{_mount_name}", StaticFiles(directory=str(_dir)), name=_mount_name)

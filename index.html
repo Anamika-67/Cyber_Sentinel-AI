@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CyberSentinel AI — Unified Threat Intelligence & Defense</title>
+  <title>CyberSentinel AI — Defensive Cybersecurity Detection Platform</title>
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/components.css" />
   <link rel="stylesheet" href="css/dashboard.css" />
@@ -14,38 +14,75 @@
     <div class="brand">CyberSentinel <span>AI</span></div>
     <div>
       <a href="auth.html" class="btn-outline" style="margin-right: 0.5rem;">Login</a>
-      <a href="auth.html?tab=register" class="btn" style="margin-right: 0.5rem;">Register</a>
-      <a href="app.html" class="btn-outline">Launch Console</a>
+      <a href="auth.html?tab=register" class="btn">Register</a>
     </div>
   </nav>
 
   <section class="hero">
-    <span class="hero-tag">NEXT-GEN AI SECURITY OPERATIONS PLATFORM</span>
-    <h1>Detect Phishing, Deepfakes &amp; Cyber Threats in Real Time</h1>
-    <p>Unified AI threat detection, digital forensics, live CVE/MITRE intelligence, and interactive IOC knowledge graphs built for modern security teams.</p>
+    <span class="hero-tag">LOCAL DEFENSIVE CYBERSECURITY DETECTION PLATFORM</span>
+    <h1>Detect Phishing, AI-Generated Images, Suspicious URLs &amp; Email Threats</h1>
+    <p>
+      CyberSentinel AI is a locally hosted cybersecurity analysis application powered by trained
+      machine-learning and deep-learning models, persistent SQLite scan history, and an interactive
+      Knowledge Graph — operating offline after initial setup.
+    </p>
     <div class="hero-actions">
-      <a href="auth.html" class="btn">Access Security Dashboard</a>
-      <a href="app.html" class="btn-outline">Quick Demo Workspace</a>
+      <a href="auth.html" class="btn">Sign In to Console</a>
+      <a href="auth.html?tab=register" class="btn-outline">Create Account</a>
     </div>
   </section>
 
   <section class="features-grid">
     <div class="card">
-      <h3>AI Threat Detection</h3>
-      <p style="color:var(--muted); font-size:0.9rem;">Real-time Phishing text analysis, Deepfake media inspection, lexical URL scanning, and SPF/DKIM/DMARC Email header verification.</p>
+      <h3>1. Phishing Detection</h3>
+      <p style="color:var(--muted); font-size:0.9rem;">
+        Analyzes suspicious messages and texts using TF-IDF feature extraction and supervised machine
+        learning alongside urgency, credential-request, and link indicators.
+      </p>
     </div>
     <div class="card">
-      <h3>Digital Forensics Suite</h3>
-      <p style="color:var(--muted); font-size:0.9rem;">Chain-of-custody evidence acquisition with SHA-256 hashing, EXIF metadata parsing, OCR text extraction, and chronological timelines.</p>
+      <h3>2. Deepfake Detection (Images)</h3>
+      <p style="color:var(--muted); font-size:0.9rem;">
+        Classifies uploaded JPG, JPEG, and PNG images as likely real photographs or AI-generated
+        images using a pre-trained deep-learning model, genuine EXIF/ICC/XMP metadata, and supporting
+        image forensics.
+      </p>
     </div>
     <div class="card">
-      <h3>Threat Intelligence Hub</h3>
-      <p style="color:var(--muted); font-size:0.9rem;">Live IOC threat feeds, searchable CVE vulnerability database, VirusTotal reputation lookups, and MITRE ATT&amp;CK tactic mapping.</p>
+      <h3>3. URL Scanner</h3>
+      <p style="color:var(--muted); font-size:0.9rem;">
+        Performs defensive static lexical and structural URL analysis with machine learning without
+        ever opening, visiting, or crawling submitted links.
+      </p>
     </div>
     <div class="card">
-      <h3>Knowledge Graph &amp; AI Copilot</h3>
-      <p style="color:var(--muted); font-size:0.9rem;">Interactive node-edge relationship mapping across IOCs and vulnerabilities paired with an AI security investigation assistant.</p>
+      <h3>4. Email Analyzer</h3>
+      <p style="color:var(--muted); font-size:0.9rem;">
+        Inspects pasted email headers, message content, or uploaded .eml files for sender anomalies,
+        reported SPF/DKIM/DMARC headers, risky attachments, embedded links, and phishing cues.
+      </p>
     </div>
   </section>
+
+  <section class="features-grid" style="padding-top: 0;">
+    <div class="card">
+      <h3>Persistent Scan History</h3>
+      <p style="color:var(--muted); font-size:0.9rem;">
+        Every scan, uploaded file, extracted feature set, and full analysis report is stored locally
+        in SQLite so previous reports can be searched, reopened, downloaded, or deleted at any time.
+      </p>
+    </div>
+    <div class="card">
+      <h3>Interactive Knowledge Graph</h3>
+      <p style="color:var(--muted); font-size:0.9rem;">
+        Visualizes actual relationships stored in SQLite across scan records, detection modules,
+        input types, risk classifications, shared indicators, and generated analysis reports.
+      </p>
+    </div>
+  </section>
+
+  <footer class="landing-footer">
+    CyberSentinel AI &mdash; Defensive Cybersecurity Detection &amp; Awareness (Local SQLite Storage &bull; Offline Model Execution)
+  </footer>
 </body>
 </html>

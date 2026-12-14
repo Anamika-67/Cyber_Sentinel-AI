@@ -3,50 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CyberSentinel AI — Security Operations Console</title>
+  <title>CyberSentinel AI — Detection Console</title>
   <link rel="stylesheet" href="css/style.css" />
   <link rel="stylesheet" href="css/components.css" />
   <link rel="stylesheet" href="css/dashboard.css" />
   <link rel="stylesheet" href="css/responsive.css" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+  <!-- Stored locally for offline operation -->
+  <script src="assets/vendor/chart.umd.min.js"></script>
+  <script src="assets/vendor/cytoscape.min.js"></script>
 </head>
 <body>
   <div class="app-shell">
-    <!-- Sidebar -->
+    <!-- Sidebar Navigation -->
     <aside class="sidebar">
       <div class="brand" style="padding:0.4rem 0.5rem;">CyberSentinel <span>AI</span></div>
 
       <div class="nav-section">OVERVIEW</div>
       <button class="nav-btn active" data-view="view-dashboard">Dashboard</button>
 
-      <div class="nav-section">AI DETECTION (ACTIVE)</div>
+      <div class="nav-section">DETECTION MODULES</div>
       <button class="nav-btn" data-view="view-phishing">Phishing Detection</button>
       <button class="nav-btn" data-view="view-deepfake">Deepfake Detection</button>
       <button class="nav-btn" data-view="view-url">URL Scanner</button>
       <button class="nav-btn" data-view="view-email">Email Analyzer</button>
 
-      <div class="nav-section">AI DETECTION (FUTURE SCOPE)</div>
-      <button class="nav-btn locked" data-future="Fraud Detection">Fraud Detection <span class="badge-soon">Soon</span></button>
-      <button class="nav-btn locked" data-future="Malware Scanner">Malware Scanner <span class="badge-soon">Soon</span></button>
-      <button class="nav-btn locked" data-future="QR Code Scanner">QR Code Scanner <span class="badge-soon">Soon</span></button>
-      <button class="nav-btn locked" data-future="APK Analyzer">APK Analyzer <span class="badge-soon">Soon</span></button>
-      <button class="nav-btn locked" data-future="Document Scanner">Document Scanner <span class="badge-soon">Soon</span></button>
-
-      <div class="nav-section">DIGITAL FORENSICS</div>
-      <button class="nav-btn" data-view="view-forensics">Forensics Workspace</button>
-
-      <div class="nav-section">THREAT INTELLIGENCE</div>
-      <button class="nav-btn" data-view="view-intel">Threat Intel Hub</button>
+      <div class="nav-section">RECORDS &amp; VISUALIZATION</div>
+      <button class="nav-btn" data-view="view-history">Scan History</button>
       <button class="nav-btn" data-view="view-graph">Knowledge Graph</button>
-      <button class="nav-btn" data-view="view-chat">AI Chat Assistant</button>
 
-      <div class="nav-section">OPERATIONS &amp; ADMIN</div>
-      <button class="nav-btn" data-view="view-reports">Reports</button>
-      <button class="nav-btn" data-view="view-notifications">Notifications <span id="notif-badge" class="badge-soon">2</span></button>
-      <button class="nav-btn" data-view="view-users">User Management</button>
-      <button class="nav-btn" data-view="view-settings">Settings</button>
-      <button class="nav-btn" data-view="view-admin">Admin Panel</button>
+      <div class="nav-section">ACCOUNT</div>
+      <button class="nav-btn" data-view="view-profile">User Profile</button>
+      <button class="nav-btn" id="sidebar-logout-btn" style="color:var(--danger);">Logout</button>
     </aside>
 
     <!-- Main Workspace -->
@@ -54,8 +41,8 @@
       <header class="topbar">
         <h2 id="topbar-title" style="font-size:1.2rem;">Dashboard</h2>
         <div class="topbar-right">
-          <span id="api-mode-pill" class="status-pill">System Online</span>
-          <span id="user-display" style="font-size:0.88rem; color:var(--muted);">Analyst</span>
+          <span id="api-status-pill" class="status-pill">Checking Server...</span>
+          <span id="user-display" style="font-size:0.88rem; color:var(--muted);">Loading...</span>
           <button id="logout-btn" class="btn-outline btn-sm">Logout</button>
         </div>
       </header>
@@ -64,43 +51,85 @@
 
         <!-- 1. DASHBOARD -->
         <section id="view-dashboard" class="view active">
-          <div class="grid-4">
-            <div class="card"><div class="kpi-title">TOTAL SCANS</div><div class="kpi-val" id="kpi-scans">0</div></div>
-            <div class="card"><div class="kpi-title">THREATS DETECTED</div><div class="kpi-val" style="color:var(--danger);" id="kpi-threats">0</div></div>
-            <div class="card"><div class="kpi-title">FORENSIC ARTIFACTS</div><div class="kpi-val" style="color:var(--accent);" id="kpi-forensics">0</div></div>
-            <div class="card"><div class="kpi-title">ACTIVE AI ENGINES</div><div class="kpi-val" style="color:var(--success);">4 / 9</div></div>
+          <div class="grid-5">
+            <div class="card"><div class="kpi-title">Total Completed Scans</div><div class="kpi-val" id="kpi-total">0</div></div>
+            <div class="card"><div class="kpi-title">Low Detected Risk</div><div class="kpi-val" style="color:var(--success);" id="kpi-low">0</div></div>
+            <div class="card"><div class="kpi-title">Suspicious</div><div class="kpi-val" style="color:var(--warning);" id="kpi-suspicious">0</div></div>
+            <div class="card"><div class="kpi-title">High Risk</div><div class="kpi-val" style="color:var(--danger);" id="kpi-high">0</div></div>
+            <div class="card"><div class="kpi-title">Uncertain</div><div class="kpi-val" style="color:var(--muted);" id="kpi-uncertain">0</div></div>
+          </div>
+
+          <div class="grid-4" id="dashboard-module-cards">
+            <div class="card module-card">
+              <div>
+                <h3>Phishing Detection</h3>
+                <p>Analyze suspicious SMS, messages, and text using TF-IDF and machine learning.</p>
+                <div class="module-meta" id="metric-badge-phishing">Evaluated accuracy: Loading...</div>
+              </div>
+              <button class="btn-outline btn-sm" data-jump="view-phishing">Open Phishing Detector</button>
+            </div>
+            <div class="card module-card">
+              <div>
+                <h3>Deepfake Detection</h3>
+                <p>Classify JPG/PNG images as real photographs vs. AI-generated with EXIF &amp; forensic observations.</p>
+                <div class="module-meta" id="metric-badge-deepfake">Evaluated accuracy: Loading...</div>
+              </div>
+              <button class="btn-outline btn-sm" data-jump="view-deepfake">Open Deepfake Detector</button>
+            </div>
+            <div class="card module-card">
+              <div>
+                <h3>URL Scanner</h3>
+                <p>Static lexical &amp; ML URL analysis without visiting, opening, or crawling websites.</p>
+                <div class="module-meta" id="metric-badge-url">Evaluated accuracy: Loading...</div>
+              </div>
+              <button class="btn-outline btn-sm" data-jump="view-url">Open URL Scanner</button>
+            </div>
+            <div class="card module-card">
+              <div>
+                <h3>Email Analyzer</h3>
+                <p>Inspect pasted headers, email bodies, or .eml files for spoofing, auth headers, and links.</p>
+                <div class="module-meta" id="metric-badge-email">Evaluated accuracy: Loading...</div>
+              </div>
+              <button class="btn-outline btn-sm" data-jump="view-email">Open Email Analyzer</button>
+            </div>
           </div>
 
           <div class="grid-2">
             <div class="card">
-              <h3>Detections by AI Module</h3>
+              <h3>Completed Scans by Module</h3>
               <canvas id="chart-modules" height="190"></canvas>
             </div>
             <div class="card">
-              <h3>Threat Severity Distribution</h3>
-              <canvas id="chart-severity" height="190"></canvas>
+              <h3>Risk Classification Distribution</h3>
+              <canvas id="chart-risk" height="190"></canvas>
             </div>
           </div>
 
           <div class="card">
-            <h3>Recent Security Scans</h3>
-            <table>
-              <thead><tr><th>Module</th><th>Target</th><th>Verdict</th><th>Risk Score</th><th>MITRE</th></tr></thead>
-              <tbody id="recent-scans-tbody"></tbody>
-            </table>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; margin-bottom:0.8rem;">
+              <h3 style="margin:0;">Recent Scan History</h3>
+              <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                <button class="btn-outline btn-sm" data-jump="view-history">View All History</button>
+                <button class="btn btn-sm" data-jump="view-graph">Open Knowledge Graph</button>
+              </div>
+            </div>
+            <div id="recent-scans-container"></div>
           </div>
         </section>
 
         <!-- 2. PHISHING DETECTION -->
         <section id="view-phishing" class="view">
           <div class="card">
-            <h3>AI Phishing &amp; Social Engineering Detector</h3>
+            <h3>Phishing Detection (Message &amp; Text Analysis)</h3>
+            <div class="info-banner">
+              Uses TF-IDF feature extraction and a trained machine-learning classifier alongside urgency, credential-request, and link indicators. Submitted messages and reports are stored locally in SQLite so you can review or delete them in Scan History.
+            </div>
             <form id="form-phishing">
-              <label>Sender Email (Optional)</label>
-              <input type="text" id="phish-sender" placeholder="security-alert@paypa1-support.xyz" />
-              <label>Message / Email / SMS Content</label>
-              <textarea id="phish-text" rows="5" placeholder="URGENT: Your account has been suspended. Verify your OTP and password immediately at http://verify-login.xyz" required></textarea>
-              <button type="submit" class="btn">Analyze Phishing Risk</button>
+              <label for="phish-sender">Sender Information (Optional)</label>
+              <input type="text" id="phish-sender" placeholder="e.g., support@example-alert.xyz" maxlength="256" />
+              <label for="phish-text">Suspicious Message or Text</label>
+              <textarea id="phish-text" rows="6" placeholder="Paste the suspicious message, SMS, or email text here..." required></textarea>
+              <button type="submit" id="btn-phishing" class="btn">Analyze Message</button>
             </form>
             <div id="res-phishing" class="scan-result"></div>
           </div>
@@ -109,11 +138,17 @@
         <!-- 3. DEEPFAKE DETECTION -->
         <section id="view-deepfake" class="view">
           <div class="card">
-            <h3>AI Deepfake Media Detector (Image / Video)</h3>
+            <h3>Deepfake Detection (Real vs. AI-Generated Image Analysis)</h3>
+            <div class="info-banner">
+              <strong>Scope:</strong> Image authenticity classification (Real photograph vs. AI-generated image) for <strong>JPG, JPEG, and PNG</strong> files up to <strong>5 MB</strong>. This module does not claim video deepfake, audio deepfake, or all facial manipulation detection. Uploaded images and reports are stored locally in SQLite and can be deleted anytime from Scan History.
+            </div>
             <form id="form-deepfake">
-              <label>Upload Image (.jpg, .png) or Video (.mp4)</label>
-              <input type="file" id="deepfake-file" accept="image/*,video/*" required />
-              <button type="submit" class="btn">Run Authenticity &amp; EXIF Forensics</button>
+              <label for="deepfake-file">Upload Image (.jpg, .jpeg, .png — Max 5 MB)</label>
+              <input type="file" id="deepfake-file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" required />
+              <div id="deepfake-preview-wrap" class="image-preview-box" style="display:none;">
+                <img id="deepfake-preview-img" alt="Selected image preview" />
+              </div>
+              <button type="submit" id="btn-deepfake" class="btn">Analyze Image Authenticity</button>
             </form>
             <div id="res-deepfake" class="scan-result"></div>
           </div>
@@ -122,11 +157,14 @@
         <!-- 4. URL SCANNER -->
         <section id="view-url" class="view">
           <div class="card">
-            <h3>Malicious URL &amp; Domain Reputation Scanner</h3>
+            <h3>Defensive URL Scanner (Static Analysis)</h3>
+            <div class="info-banner">
+              Performs static lexical, structural, and machine-learning URL analysis only. CyberSentinel AI never visits, opens, crawls, or downloads content from submitted URLs, and never treats HTTPS as proof that a website is safe. Submitted URLs are stored locally in SQLite.
+            </div>
             <form id="form-url">
-              <label>Target URL</label>
-              <input type="text" id="url-target" placeholder="http://192.168.1.44/secure-banking-login.xyz" required />
-              <button type="submit" class="btn">Scan URL</button>
+              <label for="url-target">Website URL</label>
+              <input type="text" id="url-target" placeholder="e.g., https://example.com/login or http://192.168.1.10/verify" maxlength="2048" required />
+              <button type="submit" id="btn-url" class="btn">Analyze URL</button>
             </form>
             <div id="res-url" class="scan-result"></div>
           </div>
@@ -135,195 +173,158 @@
         <!-- 5. EMAIL ANALYZER -->
         <section id="view-email" class="view">
           <div class="card">
-            <h3>Email Header (SPF / DKIM / DMARC) &amp; Payload Analyzer</h3>
-            <form id="form-email">
-              <label>Paste Raw Email Source (.eml headers + body)</label>
-              <textarea id="email-raw" rows="7" required>From: PayPal Security &lt;alert@paypal.com&gt;
-Reply-To: hacker@mail-verify.xyz
-Subject: Action Required: Account Limited
-Authentication-Results: mx.google.com; spf=fail; dkim=fail; dmarc=fail
+            <h3>Email Analyzer (Headers, Content &amp; .eml Upload)</h3>
+            <div class="info-banner">
+              Parses email headers, sender fields, embedded links, attachments, and body text safely offline. Attachments are never executed, active HTML is never rendered, and reported SPF/DKIM/DMARC header values are distinguished from live DNS verification. Submitted emails are stored locally in SQLite.
+            </div>
 
-Please confirm your credentials at http://paypal-verify-account.top</textarea>
-              <button type="submit" class="btn">Inspect Email Headers</button>
+            <div class="sub-tabs">
+              <button type="button" class="sub-tab active" data-email-tab="email-paste-panel">Paste Headers / Content</button>
+              <button type="button" class="sub-tab" data-email-tab="email-file-panel">Upload .eml File</button>
+            </div>
+
+            <form id="form-email">
+              <div id="email-paste-panel" class="sub-panel active">
+                <label for="email-headers">Email Headers (Optional — From, Subject, Reply-To, Return-Path, Authentication-Results)</label>
+                <textarea id="email-headers" rows="4" placeholder="From: Example Alerts &lt;alerts@example.com&gt;&#10;Reply-To: support@other-domain.xyz&#10;Subject: Action Required&#10;Authentication-Results: mx.example; spf=fail; dkim=fail; dmarc=fail"></textarea>
+                <label for="email-body">Email Content / Raw Email Source</label>
+                <textarea id="email-body" rows="6" placeholder="Paste the email body or complete raw email source here..."></textarea>
+              </div>
+
+              <div id="email-file-panel" class="sub-panel">
+                <label for="email-file">Select .eml File (Max 2 MB)</label>
+                <input type="file" id="email-file" accept=".eml,message/rfc822" />
+              </div>
+
+              <button type="submit" id="btn-email" class="btn">Analyze Email</button>
             </form>
             <div id="res-email" class="scan-result"></div>
           </div>
         </section>
 
-        <!-- 6. DIGITAL FORENSICS -->
-        <section id="view-forensics" class="view">
-          <div class="sub-tabs">
-            <button class="sub-tab active" data-sub="for-upload">Evidence Upload</button>
-            <button class="sub-tab" data-sub="for-meta">Metadata Analysis</button>
-            <button class="sub-tab" data-sub="for-ocr">OCR &amp; Strings</button>
-            <button class="sub-tab" data-sub="for-timeline">Case Timeline</button>
-            <button class="sub-tab" data-sub="for-report">Report Generator</button>
-          </div>
-
-          <div id="for-upload" class="sub-panel active card">
-            <h3>Acquire Digital Evidence (Chain-of-Custody Hashing)</h3>
-            <form id="form-forensics">
-              <label>Case Identifier</label>
-              <input type="text" id="for-case-id" value="CASE-2026-042" required />
-              <label>Evidence Artifact (Screenshot, Log, Document, Disk Image)</label>
-              <input type="file" id="for-file" required />
-              <button type="submit" class="btn">Hash &amp; Ingest Evidence</button>
-            </form>
-          </div>
-
-          <div id="for-meta" class="sub-panel card">
-            <h3>Extracted File &amp; EXIF Metadata</h3>
-            <div id="forensics-meta-list"></div>
-          </div>
-
-          <div id="for-ocr" class="sub-panel card">
-            <h3>OCR &amp; Extracted Printable Strings</h3>
-            <div id="forensics-ocr-list"></div>
-          </div>
-
-          <div id="for-timeline" class="sub-panel card">
-            <h3>Chronological Investigation Timeline</h3>
-            <div id="forensics-timeline-list"></div>
-          </div>
-
-          <div id="for-report" class="sub-panel card">
-            <h3>Forensic Case Report Generator</h3>
-            <p style="color:var(--muted); margin-bottom:1rem;">Compile all acquired SHA-256 hashes, metadata, and scan findings into a printable court-ready report.</p>
-            <button class="btn" onclick="window.print()">Export / Print Forensic Report (PDF)</button>
+        <!-- 6. SCAN HISTORY -->
+        <section id="view-history" class="view">
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; margin-bottom:0.9rem;">
+              <h3 style="margin:0;">Persistent Scan History</h3>
+              <button id="refresh-history-btn" class="btn-outline btn-sm">Refresh</button>
+            </div>
+            <div class="filter-bar">
+              <input type="text" id="history-search" placeholder="Search by filename, verdict, URL, or indicator..." />
+              <select id="history-module-filter">
+                <option value="">All Detection Modules</option>
+                <option value="phishing">Phishing Detection</option>
+                <option value="deepfake">Deepfake Detection</option>
+                <option value="url">URL Scanner</option>
+                <option value="email">Email Analyzer</option>
+              </select>
+              <select id="history-risk-filter">
+                <option value="">All Risk Levels</option>
+                <option value="Low detected risk">Low detected risk</option>
+                <option value="Suspicious">Suspicious</option>
+                <option value="High risk">High risk</option>
+                <option value="Uncertain">Uncertain</option>
+              </select>
+            </div>
+            <div id="history-table-container"></div>
           </div>
         </section>
 
-        <!-- 7. THREAT INTELLIGENCE -->
-        <section id="view-intel" class="view">
-          <div class="sub-tabs">
-            <button class="sub-tab active" data-sub="intel-feed">Live Threat Feed</button>
-            <button class="sub-tab" data-sub="intel-cve">CVE Database</button>
-            <button class="sub-tab" data-sub="intel-ioc">IOC &amp; VirusTotal Search</button>
-            <button class="sub-tab" data-sub="intel-mitre">MITRE ATT&amp;CK</button>
-          </div>
-
-          <div id="intel-feed" class="sub-panel active card">
-            <h3>Live Global IOC Threat Feed</h3>
-            <table>
-              <thead><tr><th>Time</th><th>Indicator</th><th>Type</th><th>Classification</th><th>Confidence</th></tr></thead>
-              <tbody id="intel-feed-tbody"></tbody>
-            </table>
-          </div>
-
-          <div id="intel-cve" class="sub-panel card">
-            <h3>CVE Vulnerability Database</h3>
-            <input type="text" id="cve-search-input" placeholder="Filter by CVE ID, product, or keyword..." />
-            <table>
-              <thead><tr><th>CVE ID</th><th>Severity</th><th>CVSS</th><th>Affected Product</th><th>Summary</th></tr></thead>
-              <tbody id="intel-cve-tbody"></tbody>
-            </table>
-          </div>
-
-          <div id="intel-ioc" class="sub-panel card">
-            <h3>IOC &amp; VirusTotal Reputation Lookup</h3>
-            <form id="form-ioc" style="display:flex; gap:0.6rem;">
-              <input type="text" id="ioc-query" placeholder="Enter IP, domain, or SHA-256 hash (e.g., 185.220.101.44)" style="margin-bottom:0;" required />
-              <button type="submit" class="btn">Lookup</button>
-            </form>
-            <div id="res-ioc" class="scan-result"></div>
-          </div>
-
-          <div id="intel-mitre" class="sub-panel card">
-            <h3>MITRE ATT&amp;CK Enterprise Matrix Mapping</h3>
-            <table>
-              <thead><tr><th>Technique ID</th><th>Name</th><th>Tactic</th><th>Description</th></tr></thead>
-              <tbody id="intel-mitre-tbody"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <!-- 8. KNOWLEDGE GRAPH -->
+        <!-- 7. KNOWLEDGE GRAPH -->
         <section id="view-graph" class="view">
           <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.8rem;">
-              <h3 style="margin:0;">Threat &amp; IOC Knowledge Graph</h3>
-              <button id="refresh-graph-btn" class="btn-outline btn-sm">Refresh Graph</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.6rem; margin-bottom:0.75rem;">
+              <h3 style="margin:0;">Interactive Scan Knowledge Graph</h3>
+              <span id="graph-stats-pill" style="font-size:0.82rem; color:var(--muted);"></span>
             </div>
-            <p style="color:var(--muted); font-size:0.85rem; margin-bottom:0.8rem;">Interactive relationship map linking scanned targets, verdicts, CVEs, and MITRE ATT&amp;CK techniques. Drag nodes to inspect.</p>
+            <p style="color:var(--muted); font-size:0.85rem; margin-bottom:0.85rem;">
+              Database-driven visualization of your stored SQLite scan records, detection modules, input types, risk levels, shared normalized indicators, and generated analysis reports. Click any node to inspect its details.
+            </p>
+
+            <div class="graph-controls">
+              <select id="graph-module-filter" aria-label="Filter by module">
+                <option value="">All Modules</option>
+                <option value="phishing">Phishing Detection</option>
+                <option value="deepfake">Deepfake Detection</option>
+                <option value="url">URL Scanner</option>
+                <option value="email">Email Analyzer</option>
+              </select>
+              <select id="graph-risk-filter" aria-label="Filter by risk level">
+                <option value="">All Risk Levels</option>
+                <option value="Low detected risk">Low detected risk</option>
+                <option value="Suspicious">Suspicious</option>
+                <option value="High risk">High risk</option>
+                <option value="Uncertain">Uncertain</option>
+              </select>
+              <select id="graph-scan-filter" aria-label="Select individual scan">
+                <option value="">Recent Scans (up to 12)</option>
+              </select>
+              <button type="button" id="graph-zoom-in" class="btn-outline btn-sm">Zoom In</button>
+              <button type="button" id="graph-zoom-out" class="btn-outline btn-sm">Zoom Out</button>
+              <button type="button" id="graph-fit" class="btn-outline btn-sm">Fit Screen</button>
+              <button type="button" id="graph-reset" class="btn-outline btn-sm">Reset View</button>
+              <button type="button" id="graph-refresh" class="btn btn-sm">Refresh</button>
+            </div>
+
+            <div class="graph-legend">
+              <span class="legend-item"><span class="legend-dot" style="background:#00e5ff;"></span> Scan Record</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#3b82f6;"></span> Detection Module</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#64748b;"></span> Input Type</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#10b981;"></span> Low Detected Risk</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span> Suspicious</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#ef4444;"></span> High Risk</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#a855f7;"></span> Detected Indicator</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#94a3b8;"></span> Uncertain / Unavailable</span>
+              <span class="legend-item"><span class="legend-dot" style="background:#06b6d4;"></span> Analysis Report</span>
+            </div>
+
+            <div id="graph-empty-state" class="empty-state" style="display:none;">
+              No scan data available. Complete a detection scan to generate the Knowledge Graph.
+            </div>
             <div id="cy-container"></div>
-          </div>
-        </section>
 
-        <!-- 9. AI CHAT ASSISTANT -->
-        <section id="view-chat" class="view">
-          <div class="card">
-            <h3>CyberSentinel AI Investigation Assistant</h3>
-            <div id="chat-messages" class="chat-box">
-              <div class="chat-msg bot">Hello! I am CyberSentinel AI. Ask me to summarize your recent scans, explain MITRE ATT&amp;CK tactics, or help triage a phishing/deepfake alert.</div>
+            <div id="graph-inspector" class="graph-inspector">
+              <strong style="color:var(--accent);">Node Details</strong>
+              <p style="color:var(--muted); margin-top:0.35rem;">Click any node in the Knowledge Graph to inspect its attributes or open its stored analysis report.</p>
             </div>
-            <form id="form-chat" style="display:flex; gap:0.6rem;">
-              <input type="text" id="chat-input" placeholder="Ask: Summarize recent high-risk threats..." style="margin-bottom:0;" required />
-              <button type="submit" class="btn">Send</button>
-            </form>
           </div>
         </section>
 
-        <!-- 10. REPORTS -->
-        <section id="view-reports" class="view">
-          <div class="card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
-              <h3 style="margin:0;">Executive Threat &amp; Scan Reports</h3>
-              <button id="export-csv-btn" class="btn btn-sm">Download CSV Report</button>
+        <!-- 8. USER PROFILE -->
+        <section id="view-profile" class="view">
+          <div class="grid-2">
+            <div class="card">
+              <h3>User Profile</h3>
+              <table class="kv-table">
+                <tbody>
+                  <tr><td>Full Name</td><td id="profile-name">-</td></tr>
+                  <tr><td>Email Address</td><td id="profile-email">-</td></tr>
+                  <tr><td>Account Created</td><td id="profile-created">-</td></tr>
+                  <tr><td>Total Completed Scans</td><td id="profile-total-scans">0</td></tr>
+                  <tr><td>High-Risk Scans</td><td id="profile-high-scans">0</td></tr>
+                </tbody>
+              </table>
             </div>
-            <table>
-              <thead><tr><th>Timestamp</th><th>Module</th><th>Target</th><th>Verdict</th><th>Score</th></tr></thead>
-              <tbody id="reports-tbody"></tbody>
-            </table>
+            <div class="card">
+              <h3>Local Storage &amp; Privacy Information</h3>
+              <p style="color:var(--muted); font-size:0.88rem; margin-bottom:0.75rem;">
+                CyberSentinel AI runs locally on your machine using a persistent SQLite database
+                (<code>backend/data/cybersentinel.db</code>) without external cloud storage or paid third-party APIs.
+              </p>
+              <ul style="margin-left:1.15rem; color:var(--muted); font-size:0.86rem;">
+                <li>Passwords are stored as salted Argon2 hashes.</li>
+                <li>You can view, download, or permanently delete any of your own scan records in Scan History.</li>
+                <li>Note: Local SQLite storage is not encrypted at rest by default, and previously created database backup files in <code>backups/</code> may retain records deleted after the backup was taken.</li>
+              </ul>
+            </div>
           </div>
-        </section>
 
-        <!-- 11. NOTIFICATIONS -->
-        <section id="view-notifications" class="view">
           <div class="card">
-            <h3>Real-Time Security Alerts &amp; Notifications</h3>
-            <div id="notifications-list"></div>
-          </div>
-        </section>
-
-        <!-- 12. USER MANAGEMENT -->
-        <section id="view-users" class="view">
-          <div class="card">
-            <h3>Team &amp; Analyst Directory</h3>
-            <table>
-              <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th></tr></thead>
-              <tbody id="users-tbody"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <!-- 13. SETTINGS -->
-        <section id="view-settings" class="view">
-          <div class="card" style="max-width:540px;">
-            <h3>Account &amp; API Integration Settings</h3>
-            <form id="form-settings">
-              <label>Display Name</label>
-              <input type="text" id="set-name" value="Security Analyst" />
-              <label>VirusTotal v3 API Key (Optional)</label>
-              <input type="password" id="set-vt-key" placeholder="Enter your VirusTotal API key" />
-              <button type="submit" class="btn">Save Configuration</button>
-            </form>
-          </div>
-        </section>
-
-        <!-- 14. ADMIN PANEL -->
-        <section id="view-admin" class="view">
-          <div class="grid-4">
-            <div class="card"><div class="kpi-title">API GATEWAY</div><div class="kpi-val" style="color:var(--success); font-size:1.3rem;">HEALTHY</div></div>
-            <div class="card"><div class="kpi-title">AI WORKERS</div><div class="kpi-val" style="color:var(--accent); font-size:1.3rem;">4 ACTIVE</div></div>
-            <div class="card"><div class="kpi-title">STORAGE</div><div class="kpi-val" style="font-size:1.3rem;">SQLite / Local</div></div>
-            <div class="card"><div class="kpi-title">RBAC POLICY</div><div class="kpi-val" style="font-size:1.3rem;">ENFORCED</div></div>
-          </div>
-          <div class="card">
-            <h3>Role-Based Access Control (RBAC)</h3>
-            <table>
-              <thead><tr><th>Analyst</th><th>Email</th><th>Current Role</th><th>Change Role</th></tr></thead>
-              <tbody id="admin-tbody"></tbody>
-            </table>
+            <h3>Evaluated Detection Model Metrics (From SQLite)</h3>
+            <p style="color:var(--muted); font-size:0.85rem; margin-bottom:0.75rem;">
+              Actual evaluation metrics measured on independent test datasets during model validation. Overall test-set accuracy is separate from individual scan prediction scores.
+            </p>
+            <div id="profile-metrics-container"></div>
           </div>
         </section>
 
@@ -331,21 +332,22 @@ Please confirm your credentials at http://paypal-verify-account.top</textarea>
     </div>
   </div>
 
-  <!-- Coming Soon Modal -->
-  <div id="soon-modal" class="modal hidden">
+  <!-- Complete Stored Report Modal -->
+  <div id="report-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="report-modal-title">
     <div class="modal-box">
-      <h3 id="soon-title" style="color:var(--accent); margin-bottom:0.6rem;">Module Coming Soon</h3>
-      <p style="color:var(--muted); font-size:0.92rem; margin-bottom:1.2rem;">This AI detection engine is part of CyberSentinel AI's Phase 2 Future Scope and is scheduled for upcoming deployment.</p>
-      <button id="close-soon-modal" class="btn">Understood</button>
+      <div class="modal-header">
+        <h3 id="report-modal-title" style="margin:0; color:var(--accent);">Stored Analysis Report</h3>
+        <button type="button" id="close-report-modal" class="btn-outline btn-sm">Close</button>
+      </div>
+      <div id="report-modal-body"></div>
     </div>
   </div>
 
   <script src="js/api.js"></script>
-  <script src="js/dashboard.js"></script>
   <script src="js/scanners.js"></script>
-  <script src="js/forensics.js"></script>
-  <script src="js/intel.js"></script>
-  <script src="js/chat-admin.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/graph.js"></script>
+  <script src="js/dashboard.js"></script>
   <script src="js/router.js"></script>
 </body>
 </html>

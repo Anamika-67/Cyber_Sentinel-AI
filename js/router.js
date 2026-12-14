@@ -1,59 +1,77 @@
-document.addEventListener("DOMContentLoaded", () => {
-  const user = JSON.parse(localStorage.getItem("cs_user") || '{"name":"Security Analyst"}');
-  document.getElementById("user-display").textContent = user.name;
+// =========================================================================
+// CyberSentinel AI — Application Router & Authenticated Session Guard
+// =========================================================================
 
-  document.getElementById("logout-btn").addEventListener("click", () => {
-    localStorage.removeItem("cs_token");
+document.addEventListener("DOMContentLoaded", async () => {
+  // Enforce authenticated session before displaying console
+  if (!CyberAPI.getToken()) {
     window.location.href = "auth.html";
-  });
+    return;
+  }
 
+  const me = await CyberAPI.getMe();
+  if (!me || me.error || !me.user) {
+    CyberAPI.clearSession();
+    window.location.href = "auth.html";
+    return;
+  }
+
+  document.getElementById("user-display").textContent = me.user.name || me.user.email;
+
+  // Check backend health pill
+  const statusPill = document.getElementById("api-status-pill");
+  const health = await CyberAPI.health();
+  if (health && health.status === "ok") {
+    statusPill.textContent = "Local Server Online";
+    statusPill.classList.remove("offline");
+  } else {
+    statusPill.textContent = "Server Issue";
+    statusPill.classList.add("offline");
+  }
+
+  // Logout handlers (topbar & sidebar)
+  function performLogout() {
+    CyberAPI.clearSession();
+    window.location.href = "auth.html";
+  }
+  const topLogout = document.getElementById("logout-btn");
+  const sideLogout = document.getElementById("sidebar-logout-btn");
+  if (topLogout) topLogout.addEventListener("click", performLogout);
+  if (sideLogout) sideLogout.addEventListener("click", performLogout);
+
+  // View navigation
   const navBtns = document.querySelectorAll(".nav-btn[data-view]");
   const views = document.querySelectorAll(".view");
   const topTitle = document.getElementById("topbar-title");
 
+  window.navigateToView = function (targetViewId, options = {}) {
+    navBtns.forEach(b => b.classList.toggle("active", b.dataset.view === targetViewId));
+    views.forEach(v => v.classList.toggle("active", v.id === targetViewId));
+
+    const activeBtn = document.querySelector(`.nav-btn[data-view="${targetViewId}"]`);
+    if (activeBtn) topTitle.textContent = activeBtn.textContent.trim();
+
+    if (options.skipAutoLoad) return;
+
+    if (targetViewId === "view-dashboard" && window.loadDashboard) window.loadDashboard();
+    if (targetViewId === "view-history" && window.loadHistory) window.loadHistory();
+    if (targetViewId === "view-graph" && window.loadKnowledgeGraph) window.loadKnowledgeGraph();
+    if (targetViewId === "view-profile" && window.loadProfile) window.loadProfile();
+  };
+
   navBtns.forEach(btn => {
     btn.addEventListener("click", () => {
-      navBtns.forEach(b => b.classList.remove("active"));
-      views.forEach(v => v.classList.remove("active"));
-      btn.classList.add("active");
-
-      const target = btn.dataset.view;
-      document.getElementById(target).classList.add("active");
-      topTitle.textContent = btn.textContent.replace("Soon", "").trim();
-
-      if (target === "view-dashboard" && window.loadDashboard) window.loadDashboard();
-      if (target === "view-forensics" && window.loadForensics) window.loadForensics();
-      if (target === "view-intel" && window.loadThreatIntel) window.loadThreatIntel();
-      if (target === "view-graph" && window.loadKnowledgeGraph) window.loadKnowledgeGraph();
-      if (target === "view-reports" && window.loadReports) window.loadReports();
-      if (target === "view-notifications" && window.loadNotifications) window.loadNotifications();
-      if ((target === "view-users" || target === "view-admin") && window.loadUsersAndAdmin) window.loadUsersAndAdmin();
+      window.navigateToView(btn.dataset.view);
     });
   });
 
-  // Coming Soon Modal
-  const soonModal = document.getElementById("soon-modal");
-  document.querySelectorAll(".nav-btn.locked").forEach(btn => {
+  // Dashboard shortcut buttons
+  document.querySelectorAll("[data-jump]").forEach(btn => {
     btn.addEventListener("click", () => {
-      document.getElementById("soon-title").textContent = `${btn.dataset.future} — Coming Soon`;
-      soonModal.classList.remove("hidden");
-    });
-  });
-  document.getElementById("close-soon-modal").addEventListener("click", () => soonModal.classList.add("hidden"));
-
-  // Sub-tabs (Forensics & Threat Intel)
-  document.querySelectorAll(".sub-tabs").forEach(group => {
-    group.querySelectorAll(".sub-tab").forEach(tab => {
-      tab.addEventListener("click", () => {
-        const parent = group.parentElement;
-        group.querySelectorAll(".sub-tab").forEach(t => t.classList.remove("active"));
-        parent.querySelectorAll(".sub-panel").forEach(p => p.classList.remove("active"));
-        tab.classList.add("active");
-        document.getElementById(tab.dataset.sub).classList.add("active");
-      });
+      window.navigateToView(btn.dataset.jump);
     });
   });
 
-  // Load default view on startup
+  // Load initial Dashboard view
   if (window.loadDashboard) window.loadDashboard();
 });

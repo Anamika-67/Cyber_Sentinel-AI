@@ -1,0 +1,17 @@
+{
+  "model_name": "Ateeqq/ai-vs-human-image-detector",
+  "model_version": "60e824069169",
+  "source_url": "https://huggingface.co/Ateeqq/ai-vs-human-image-detector",
+  "license": "apache-2.0",
+  "architecture": "SiglipForImageClassification",
+  "id2label": {
+    "0": "ai",
+    "1": "hum"
+  },
+  "ai_label_ids": [
+    0
+  ],
+  "evaluation_dataset": "Parveshiiii/AI-vs-Real (train split)",
+  "evaluation_dataset_source": "https://huggingface.co/datasets/Parveshiiii/AI-vs-Real",
+  "cpu_compatible": true
+}
